@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/pyre-logo-light.svg">
+  <img src="brand/pyre-logo.svg" alt="Pyre" width="220">
+</picture>
+
 # PYRE
 
 ### Private apps on Stellar get their master key from many people at once, so no single laptop can ever fake a proof.
