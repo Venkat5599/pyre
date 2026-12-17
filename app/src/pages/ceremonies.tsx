@@ -2,6 +2,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBadge , Tally } from "@/components/pyre";
 import { ago, fmt, type Row, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
+import { VerifyPanel } from "@/pages/verify";
 
 const lnk = "underline decoration-foreground/20 underline-offset-[3px] transition-colors hover:decoration-amber";
 
@@ -132,6 +133,7 @@ export function CeremonyDetail({ id }: { id: number }) {
           </Panel>
         </div>
       </div>
+      <VerifyPanel id={id} />
     </Shell>
   );
 }
