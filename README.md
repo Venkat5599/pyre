@@ -21,7 +21,7 @@
 
 </div>
 
-> **Status: the whole flow runs on Stellar testnet; nothing is on mainnet yet.** Contribute from a browser with a passkey at **https://pyre-ceremony.vercel.app**, and check any deployed verifier at **https://pyre-ceremony.vercel.app/check**. The testnet record, every transaction linked: [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md). Every row in [Live status](#live-status) says what exists today.
+> **Status: the whole flow runs on Stellar testnet; nothing is on mainnet yet.** Contribute from a browser with a passkey at **https://pyre-ceremony.vercel.app**, audit any ceremony from your own browser on its page, and check any deployed verifier at **https://pyre-ceremony.vercel.app/#/check**. The testnet record, every transaction linked: [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md). Every row in [Live status](#live-status) says what exists today; [Updates](#updates) lists what changed, newest first.
 
 Almost every private app on Stellar proves things with Groth16, because today it is the only proof system on Stellar that is both cheap to check on-chain and actually hides the private inputs. Groth16 has one catch: each app needs a one-time key setup, and whoever runs that setup alone holds a secret that lets them fake any proof the app will ever accept. A privacy pool built that way could be drained by its own developer, and nobody on-chain could tell.
 
@@ -36,6 +36,18 @@ ONE LAPTOP  ->  one person can fake every proof
 PYRE        ->  everyone who joins must collude to fake one proof
                 (and you can always join yourself)
 ```
+
+## Updates
+
+Newest first. Each line links to where it can be checked.
+
+- **2026-12-17 · Audit any ceremony in your browser.** Each ceremony page re-runs the whole transcript from public data (14 checks for a sealed ceremony, about 4 s) and shows every value it compared. Ceremony 1 passes all of them; ceremony 2, which holds a corrupt key, fails at `zkey verify`. [`app/src/lib/audit.ts`](app/src/lib/audit.ts)
+- **2026-12-17 · Passkey signatures checked before they are sent.** The page runs the account contract's own checks (UP and UV flags, challenge, P-256 signature) with WebCrypto and names the failing one. [`app/src/passkey.js`](app/src/passkey.js) `checkAssertion`
+- **2026-12-17 · CI.** Contract tests, the 55-mutant check, app tests, type check and build on every push. [`.github/workflows/tests.yml`](.github/workflows/tests.yml)
+- **2026-12-17 · Relay limits and large keys.** The fee sponsor pays only within limits read from Stellar; key files upload straight to storage, up to 512 MB. [`app/server/limits.js`](app/server/limits.js)
+- **2026-12-17 · First contribution from a physical device.** Ceremony 4, step 4, ledger 6,296,385.
+- **2026-12-17 · Console.** Overview, contribute, ceremonies, registry and checker in one app, every figure read from Stellar. https://pyre-ceremony.vercel.app
+- **2026-12-17 · Full flow on testnet.** 5 passkey contributions, beacon, `finalize`, `register`, 2 attestations; forged proof accepted by a no-phase-2 verifier and refused by the sealed one. [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md)
 
 ## Live status
 
@@ -52,12 +64,13 @@ PYRE        ->  everyone who joins must collude to fake one proof
 | Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork`, `finalize` with on-chain key checks | Done on testnet | [`contracts/ceremony/`](contracts/ceremony/) |
 | Passkey account (`pyre-account`): WebAuthn P-256 checked in `__check_auth` | Done on testnet: a contribution signed through Soroban's real auth path in tests (no mocks), and 8 on testnet from browser passkeys | [`contracts/account/`](contracts/account/) |
 | Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1; ceremony 4 open with 5, one of them from a physical device | https://pyre-ceremony.vercel.app, [`app/`](app/) |
+| Transcript audit in the browser | Done: hash chain, `zkey verify`, beacon, final key, verifying-key hash and registry record, re-derived from public data | any ceremony page, [`app/src/lib/audit.ts`](app/src/lib/audit.ts) |
 | Console: overview, ceremonies, registry, checker | Done; every figure read from Stellar as you look | https://pyre-ceremony.vercel.app |
 | Relay limits | Done: sponsor balance floor, hourly caps read from the sponsor's own Horizon history, no repeat contributor in a ceremony's last 10 steps, proof of work before a new passkey account | [`app/server/limits.js`](app/server/limits.js) |
 | Large keys | Done: key files go from the browser straight to storage under their content address, up to 512 MB; a 6 MB file checked against live storage | [`app/server/core.js`](app/server/core.js) `uploadRules` |
 | Registry, attestations, checker | Done on testnet: ceremony 1 finalized, registered, 2 attestations; checker reads deployed verifiers | https://pyre-ceremony.vercel.app/check, [`contracts/registry/`](contracts/registry/) |
 | Forgery demonstration on testnet | Done: forged proof accepted by a verifier holding a no-phase-2 key, refused by one holding the sealed key; a registry-gated verifier refuses the unsealed key | [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md) |
-| Tests | 51 contract tests, 14 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`); all run in CI on every push | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
+| Tests | 51 contract tests, 15 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`); all run in CI on every push | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
 | Mainnet deploy + Pyre's first public ceremony | Not yet: real-device contributions, reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
 
 ## The 20-second pitch
@@ -68,11 +81,13 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 
 ## Table of contents
 
+- [Updates](#updates)
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [What Pyre is NOT](#what-pyre-is-not)
 - [The problem I set out to solve](#the-problem-i-set-out-to-solve)
 - [How Pyre works](#how-pyre-works)
+- [Technical deep dive](#technical-deep-dive)
 - [Architecture](#architecture)
 - [Where the guarantee is enforced](#where-the-guarantee-is-enforced)
 - [Attack → test](#attack--test)
@@ -104,16 +119,118 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 2. **Contribute from a browser.** Each contributor's tab downloads the latest key, mixes in fresh randomness in a web worker, and uploads the new key. The randomness is wiped when the tab closes.
 3. **Sign it with a passkey.** Each contributor has a passkey smart account. The contract calls `require_auth` on it for the exact previous and new key hashes; the account checks the device's WebAuthn signature with Stellar's native secp256r1 host function. The contract only accepts a contribution that builds on the current head.
 4. **Seal it with a Stellar ledger.** Closing the ceremony and naming a future ledger N happen in one call. After N closes, its header hash is applied with `snarkjs zkey beacon` (2¹⁰ iterated hashes) as the final step. Anyone can reproduce it byte for byte.
-5. **Register and attest.** The registry checks the key's points are on the curve and computes the key hash itself. Anyone who re-runs the transcript verification can attest to it on-chain. Any app contract can refuse a key that is not registered or not attested.
+5. **Register and attest.** `finalize` checks the key's points and computes the key hash on chain; the registry copies that record from the ceremony contract. Anyone who re-runs the transcript verification can attest to it on-chain. Any app contract can refuse a key that is not registered or not attested.
 6. **Check any deployed app.** Paste a contract ID into the checker. It reads the contract's verifying key from the chain and says whether a Pyre ceremony produced it, with how many contributors, whether stage one was public, whether phase 2 was skipped entirely (delta = gamma, the exploited mistake), and whether an admin can still swap the key.
+
+## Technical deep dive
+
+### One contribution, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser tab
+    participant W as Worker (snarkjs)
+    participant R as Relay (fee sponsor)
+    participant S as Blob storage
+    participant C as pyre-ceremony
+    participant A as pyre-account
+    B->>C: simulate ceremony(id): head, circuit_hash, ptau_hash
+    B->>S: GET zkeys/cid(head).zkey, circuit.r1cs, stage1.ptau
+    B->>B: SHA-256 of each file == the hash on chain, else stop
+    B->>W: prev key, r1cs, ptau, typed text
+    W->>W: zkey verify prev, 64 random bytes, zkey contribute, zero the bytes
+    W-->>B: new key (the randomness never leaves)
+    B->>R: /api/blob: token for zkeys/cid(new).zkey, exact size, no overwrite
+    B->>S: PUT the new key, read it back, hash must match
+    B->>R: /api/prepare (account, prevHash, newHash, cid)
+    R->>S: GET the stored file, SHA-256 == newHash, starts with "zkey"
+    R->>C: simulate contribute(id, account, prev, new, cid)
+    R-->>B: the single auth entry, expiring in 60 ledgers
+    B->>B: assert the entry authorizes exactly this call, payload = SHA-256(HashIdPreimage)
+    B->>B: passkey signs with challenge = payload, run __check_auth's checks locally
+    B->>R: /api/submit (entry, WebAuthn signature)
+    R->>C: invokeHostFunction, paid and signed by the sponsor only
+    C->>A: require_auth_for_args(id, prev, new, cid) → __check_auth
+    A->>A: UP and UV flags, challenge == payload, secp256r1_verify
+    C->>C: prev == head, open, new != prev → append step, head = new
+```
+
+### What the chain stores
+
+| Record | Fields | Written by |
+| --- | --- | --- |
+| `Ceremony` | `opener, circuit_hash, ptau_hash, curve, min_contributors, delay, head, count, parent, base, beacon_ledger, opened_ledger` | `open`, `fork`, `contribute`, `commit_beacon` |
+| `Step` (per index) | `contributor, prev_hash, new_hash, file_cid, ledger` | `contribute` |
+| `Final` | `vk_hash, final_hash, final_cid, beacon_hash, ledger` | `finalize` (opener, once, after the beacon ledger) |
+| `Record` (registry) | the ceremony's fields copied from the ceremony contract, plus `contributors, attestations, registered_ledger` | `register` (anyone), `attest` (each attester once) |
+
+A fork stores only its own steps: `step(id, i)` and `hash_at(id, i)` walk to the parent for `i <= base`, so one hash chain runs from the first key to the head across forks. There is no admin key and no upgrade path in any contract.
+
+### What a passkey signs
+
+The contract calls `contributor.require_auth_for_args((id, prev_hash, new_hash, file_cid))`. Soroban turns that into an authorization entry, and the 32 bytes the passkey signs are
+
+```
+payload = SHA-256( HashIdPreimage::SorobanAuthorization {
+            network_id = SHA-256(network passphrase),
+            nonce, signature_expiration_ledger,
+            invocation = contribute(id, account, prev_hash, new_hash, file_cid) } )
+```
+
+The browser rebuilds this payload itself from the entry the relay returns, after checking the entry names this ceremony contract, this function, these exact arguments and no sub-invocations. The payload is the WebAuthn challenge, so a signature for one key cannot authorize another, and the host's nonce stops replays. `pyre-account.__check_auth` then requires the UP and UV flag bits in `authenticatorData[32]`, exactly one `"type":"webauthn.get"` and exactly one `"challenge":"<base64url(payload)>"` in `clientDataJSON`, and `secp256r1_verify(pk, SHA-256(authenticatorData ‖ SHA-256(clientDataJSON)), r‖s)` with `s` in low form.
+
+### Why delta = gamma means anyone can forge
+
+Groth16 accepts a proof (A, B, C) for public input x when
+
+```
+e(A, B) = e(α, β) · e(L(x), γ) · e(C, δ)        L(x) = IC₀ + Σ xᵢ·ICᵢ
+```
+
+A key straight out of `snarkjs groth16 setup`, before any phase-2 contribution, has γ = δ = g₂, the G2 generator (checked on the rehearsal's `k0.zkey`). Then for any x and any scalar b:
+
+```
+A = α,   B = β + b·g₂,   C = b·α − L(x)
+e(α, β + b·g₂) = e(α, β)·e(b·α, g₂) = e(α, β)·e(L(x) + C, g₂)   ✓
+```
+
+That is a valid proof of a false statement, built from the public key alone. One phase-2 contribution replaces δ with δ·s for a secret s that nobody keeps, and the identity no longer closes. The checker flags δ = γ; [`experiments/forgery-demo/`](experiments/forgery-demo/) runs this against Stellar's BN254 pairing check, and the testnet run sent it as real transactions ([`rehearsal/TESTNET.md`](rehearsal/TESTNET.md)).
+
+### Formats
+
+- **Key file names.** `zkeys/<cid>.zkey` where `cid` is the CIDv1 of the file's SHA-256: bytes `0x01 0x55 0x12 0x20 ‖ digest` (version 1, raw codec, sha2-256, 32 bytes), base32 lowercase with multibase prefix `b`, so every name starts `bafkrei`. The contract stores the CID; storage can be swapped for any content-addressed host without changing a record.
+- **Verifying key bytes** (what `vk_hash` hashes): `α` G1 ‖ `β` ‖ `γ` ‖ `δ` G2 ‖ `IC₀…ICₙ` G1, big-endian field elements, G1 = x‖y (64 bytes on BN254), G2 = x.c1‖x.c0‖y.c1‖y.c0 (128 bytes). `finalize` checks the layout, refuses zero points and δ = γ, checks every G1 point on the curve (BLS12-381: G1 and G2 on curve and in the subgroup), and computes `vk_hash = SHA-256(bytes)` itself.
+- **Beacon.** `snarkjs zkey beacon <head> <final> "stellar ledger <N>" <header hash of N> 10`: 2¹⁰ iterations of SHA-256 seeded by a ledger hash nobody knew when the last contribution was fixed (`commit_beacon` requires N ≥ current + `delay`).
+
+### What the relay will pay for
+
+The sponsor signs only as the transaction source. It deploys a `pyre-account` at an address derived from its own key and `SHA-256("pyre-account:" ‖ credential id)` after a 22-bit proof-of-work stamp, and relays only `contribute` on the configured ceremony with an auth entry for exactly the submitted arguments. It refuses below an XLM floor, above hourly caps it counts from its own Horizon history, and for an account already in the ceremony's last 10 steps. Upload tokens cover one path, one size, no overwrite, 10 minutes. ([`app/server/core.js`](app/server/core.js), [`app/server/limits.js`](app/server/limits.js))
+
+### Auditing a ceremony
+
+Every ceremony page has **Verify it yourself**, the same procedure as `node rehearsal/ceremony.mjs check <id>`, run in the visitor's browser:
+
+1. `ceremony(id)` and `final_of(id)` from the contract
+2. circuit and stage-one files hash to `circuit_hash` and `ptau_hash`
+3. the first key hashes to `hash_at(0)`
+4. for each step: `prev_hash` is the previous key, `file_cid` is the content address of `new_hash`, and the stored file hashes to `new_hash`
+5. the last step is `head`
+6. `snarkjs zkey verify` on the head, which re-checks every contribution in the key's history against the circuit and stage one
+7. ledger N's header hash from Horizon equals the recorded `beacon_hash`
+8. head + beacon = the final key, byte for byte equal to `final_hash` and to the stored final file
+9. the exported verifying key, encoded as above, hashes to `vk_hash`
+10. the registry record matches
 
 ## Architecture
 
 | Component | What it does |
 | --- | --- |
-| `pyre-ceremony` (Soroban) | Ordered, append-only contribution log per ceremony. Authorizes contributors through their passkey smart accounts (`require_auth`), enforces the previous-hash chain, the close window, the committed beacon ledger, and `fork` for recovery. |
-| `pyre-registry` (Soroban) | Validates key points, computes the key hash on-chain, stores the ceremony record and the list of attesters. One read call for any contract that wants to gate on it. |
-| Contribution app (web) | Verifies the previous step, runs the stage-two contribution in a web worker, signs with the passkey account, uploads the key to content-addressed storage. |
+| `pyre-ceremony` (Soroban) | Ordered, append-only contribution log per ceremony. Authorizes contributors through their passkey accounts (`require_auth_for_args`), enforces the previous-hash chain, the close window, the committed beacon ledger, `fork` for recovery, and `finalize` with on-chain key checks. |
+| `pyre-account` (Soroban) | One passkey per account: `__check_auth` verifies the WebAuthn assertion with `secp256r1_verify`. Deployed by the relay at a deterministic address. |
+| `pyre-registry` (Soroban) | Fixed at deploy to one ceremony contract. Copies a finalized key's record from it (the ceremony contract already checked the points and computed the key hash), stores the attesters, and answers `is_sealed(vk_hash, min)` for any contract that gates on it. |
+| Console (web) | Overview, contribute, ceremonies, registry and checker, read live from Stellar. Verifies the previous step, runs the stage-two contribution in a worker, uploads the key under its content address, signs with the passkey; audits any ceremony in the visitor's browser. |
+| Relay (Vercel functions) | Pays fees only: deploys passkey accounts and submits checked `contribute` calls, within limits read from Stellar. |
 | Transcript verification | `snarkjs zkey verify` plus the beacon step, re-run by anyone from the public files and the on-chain log. Pyre does not reimplement it. |
 | Checker (web) | Reads a deployed verifier's key over Stellar RPC and matches it against the registry. |
 
@@ -178,7 +295,7 @@ Each week is done only when every criterion below is met and its evidence is pub
 
 ## Tech stack
 
-Soroban (Rust) for the ceremony and registry contracts · snarkjs for stage-two contributions, the beacon and transcript checks · a passkey account contract (`pyre-account`, one WebAuthn signer) verified with Stellar's native secp256r1 host function · a fee sponsor that pays for account deploys and contributions · Stellar RPC for reads · content-addressed storage for key files · a static web client.
+Soroban (Rust) for the ceremony, registry and account contracts · snarkjs for stage-two contributions, the beacon and transcript checks · React, Tailwind and Base UI for the console (on the shadcnstore dashboard template) · Vercel functions and Blob for the relay and key files · a passkey account contract (`pyre-account`, one WebAuthn signer) verified with Stellar's native secp256r1 host function · a fee sponsor that pays for account deploys and contributions · Stellar RPC for reads · content-addressed storage for key files · a static web client.
 
 ## Documentation
 
