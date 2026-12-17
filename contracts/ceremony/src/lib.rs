@@ -10,9 +10,12 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
-    IntoVal, String,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, Bytes, BytesN,
+    Env, IntoVal, String,
 };
+
+mod vk;
+pub use vk::MAX_IC;
 
 #[contracttype]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -55,6 +58,22 @@ pub struct Step {
     pub ledger: u32,
 }
 
+/// The finished key of a closed ceremony. The contract checks the verifying key's
+/// points and computes `vk_hash` itself; that the final key really is the head
+/// plus the beacon step is checked off chain by anyone, then attested in the
+/// registry (docs/PROTOCOL.md §7).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Final {
+    pub vk_hash: BytesN<32>,
+    /// SHA-256 of the final .zkey (the head after the beacon step).
+    pub final_hash: BytesN<32>,
+    pub final_cid: String,
+    /// Header hash of `beacon_ledger`, as claimed by the opener.
+    pub beacon_hash: BytesN<32>,
+    pub ledger: u32,
+}
+
 #[contracttype]
 #[derive(Clone)]
 enum Key {
@@ -62,6 +81,7 @@ enum Key {
     Ceremony(u64),
     Hash(u64, u32),
     Step(u64, u32),
+    Final(u64),
 }
 
 #[contracterror]
@@ -76,6 +96,12 @@ pub enum Error {
     BadIndex = 6,
     BadParams = 7,
     NoChange = 8,
+    NotClosed = 9,
+    BeaconPending = 10,
+    AlreadyFinal = 11,
+    BadKey = 12,
+    SkippedPhase2 = 13,
+    NotFinal = 14,
 }
 
 #[contractevent(topics = ["pyre", "opened"])]
@@ -117,6 +143,16 @@ pub struct Forked {
     pub parent: u64,
     pub at_index: u32,
     pub head: BytesN<32>,
+}
+
+#[contractevent(topics = ["pyre", "finalized"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Finalized {
+    #[topic]
+    pub id: u64,
+    pub vk_hash: BytesN<32>,
+    pub final_hash: BytesN<32>,
+    pub beacon_hash: BytesN<32>,
 }
 
 const DAY: u32 = 17_280;
@@ -281,6 +317,53 @@ impl PyreCeremony {
         put(&env, Key::Hash(id, at_index), &head);
         Forked { id, parent, at_index, head }.publish(&env);
         Ok(id)
+    }
+
+    /// Record the finished key of a closed ceremony. Only the opener, only after
+    /// the beacon ledger has closed, once. `vk_bytes` must pass the on-chain point
+    /// checks and must not have delta = gamma; its hash is computed here.
+    pub fn finalize(
+        env: Env,
+        id: u64,
+        vk_bytes: Bytes,
+        beacon_hash: BytesN<32>,
+        final_hash: BytesN<32>,
+        final_cid: String,
+    ) -> Result<BytesN<32>, Error> {
+        let c = load(&env, id)?;
+        c.opener.require_auth();
+        if c.beacon_ledger == 0 {
+            return Err(Error::NotClosed);
+        }
+        if env.ledger().sequence() <= c.beacon_ledger {
+            return Err(Error::BeaconPending);
+        }
+        if env.storage().persistent().has(&Key::Final(id)) {
+            return Err(Error::AlreadyFinal);
+        }
+        if final_cid.len() == 0 || final_cid.len() > 128 || final_hash == c.head {
+            return Err(Error::BadParams);
+        }
+        vk::check(&env, c.curve, &vk_bytes)?;
+        let vk_hash: BytesN<32> = env.crypto().sha256(&vk_bytes).into();
+        let f = Final {
+            vk_hash: vk_hash.clone(),
+            final_hash: final_hash.clone(),
+            final_cid,
+            beacon_hash: beacon_hash.clone(),
+            ledger: env.ledger().sequence(),
+        };
+        put(&env, Key::Final(id), &f);
+        Finalized { id, vk_hash: vk_hash.clone(), final_hash, beacon_hash }.publish(&env);
+        Ok(vk_hash)
+    }
+
+    pub fn final_of(env: Env, id: u64) -> Result<Final, Error> {
+        load(&env, id)?;
+        let key = Key::Final(id);
+        let f = env.storage().persistent().get(&key).ok_or(Error::NotFinal)?;
+        keep(&env, &key);
+        Ok(f)
     }
 
     pub fn ceremony(env: Env, id: u64) -> Result<Ceremony, Error> {
