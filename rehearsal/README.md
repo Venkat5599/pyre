@@ -1,5 +1,7 @@
 # Testnet rehearsal: ceremony contract
 
+> Run 1, the ceremony contract on its own (first contract version). The full product on testnet, with passkeys, the web app, the registry and the forgery on chain, is [`TESTNET.md`](TESTNET.md).
+
 The first run of `pyre-ceremony` on Stellar testnet, with real key files. Every hash below is the SHA-256 of a real snarkjs `.zkey`, and every key file is in [`keys/`](keys/), so anyone can re-check the whole chain.
 
 | | |

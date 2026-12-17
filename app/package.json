@@ -1,0 +1,24 @@
+{
+  "name": "pyre-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test --test-force-exit test/",
+    "local": "node server/dev.js",
+    "prebuild": "node scripts/fetch-assets.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "~16.4.1",
+    "@vercel/blob": "^2.9.0",
+    "buffer": "^6.0.3"
+  },
+  "devDependencies": {
+    "snarkjs": "^0.7.5",
+    "vite": "^6.3.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

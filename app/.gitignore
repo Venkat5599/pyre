@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env*
+.vercel/
+public/snarkjs.min.js
+public/ceremony/stage1.ptau

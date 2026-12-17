@@ -2,7 +2,7 @@
 
 This file specifies exactly what Pyre runs: the multi-party computation, how a passkey becomes a Soroban authorization, where the randomness comes from, and which Stellar host functions are used. Security assumptions, the coordinator's limits and recovery live in [`SECURITY.md`](SECURITY.md).
 
-> **Status:** specification for the 30-day build. The browser contribution and the in-contract passkey check were run on 2026-11-14 ([`../experiments/README.md`](../experiments/README.md)); everything else here is what the sprint builds.
+> **Status:** implemented and run on Stellar testnet: contracts in [`../contracts/`](../contracts/), web app in [`../app/`](../app/), the run in [`../rehearsal/TESTNET.md`](../rehearsal/TESTNET.md). Not on mainnet yet.
 
 ## Contents
 
@@ -71,14 +71,14 @@ Soroban, Rust. One instance holds many ceremonies; storage is persistent and app
 | `open(opener, circuit_hash, k0_hash, ptau_hash, curve, min_contributors, delay)` | anyone (`opener.require_auth()`) | starts at `head = k0_hash` |
 | `contribute(id, contributor, prev_hash, new_hash, file_cid)` | anyone, permissionless | `contributor.require_auth_for_args(id, prev_hash, new_hash, file_cid)`; refused unless `prev_hash == head` and the ceremony is open; then `head = new_hash`, index += 1 |
 | `commit_beacon(id, ledger)` | opener | only after `min_contributors`; `ledger ≥ current + delay`; closes the ceremony to new contributions |
-| `finalize(id, vk_bytes, final_cid)` | opener | only after `ledger` has closed; see section 7 |
+| `finalize(id, vk_bytes, beacon_hash, final_hash, final_cid)` | opener | only after `ledger` has closed, once; see section 7 |
 | `fork(parent_id, at_index)` | anyone | opens a new ceremony whose `head` is the parent's hash at `at_index`; used for recovery |
 
 Concurrent contributors race on `prev_hash`; the loser's transaction fails cleanly and their client re-bases on the new head.
 
 ## 5. Passkey to Soroban authorization
 
-Contributors do not hold Stellar keys. Each one has a **passkey smart account**: a Soroban account contract (from the Stellar Smart Account Kit) whose signer is the secp256r1 public key of a WebAuthn credential on their device.
+Contributors do not hold Stellar keys. Each one has a **passkey account**: a Soroban account contract (`pyre-account`, [`../contracts/account/`](../contracts/account/)) whose only signer is the secp256r1 public key of a WebAuthn credential on their device. The fee sponsor deploys it at an address derived from the sponsor and the credential id.
 
 1. The client builds the `contribute` invocation and simulates it. The host returns the authorization entry for the contributor's account.
 2. The client computes the **signature payload**: `SHA-256(HashIdPreimage::SorobanAuthorization { network_id, nonce, signature_expiration_ledger, invocation })`. The invocation includes `id`, `prev_hash`, `new_hash` and `file_cid`.
@@ -109,10 +109,11 @@ Day-one evidence: a real WebAuthn ES256 signature whose challenge is the contrib
 
 ## 7. Finalisation, registry and attestations
 
-- `finalize(id, vk_bytes, final_cid)`: the contract checks the ceremony is closed and ledger N has passed, validates the verifying-key points (for BLS12-381 every G1 and G2 point with `bls12_381_g1_is_on_curve`, `bls12_381_g2_is_on_curve` and the subgroup checks; for BN254 the G1 points with `bn254_g1_is_on_curve`, since there is no BN254 G2 curve check host function, so BN254 G2 points are checked off-chain by the transcript verification), computes `vk_hash = SHA-256(vk_bytes)` itself with `compute_hash_sha256`, and stores `{id, vk_hash, contributor count, beacon ledger, final_cid}` in the registry. The hash is computed on-chain, not supplied.
-- The contract cannot run the pairing checks in section 2 for a whole key (millions of group operations), so **binding `vk_bytes` to the transcript is verified off-chain.** To avoid resting that on the opener alone, anyone who re-runs `snarkjs zkey verify` and the beacon step can call `attest(id, attester)` with `attester.require_auth()`. The registry lists every attester account.
-- `lookup(vk_hash)` returns the record and attesters. An app's contract can call it at setup and refuse a key that is not registered or has fewer attestations than it requires.
-- The check page re-runs the transcript verification in the browser for keys small enough to do so, and otherwise shows the attestations and how to re-run it.
+- `finalize(id, vk_bytes, beacon_hash, final_hash, final_cid)` on the ceremony contract, opener only, once, after ledger N has closed. The contract checks the key's layout (alpha G1, beta, gamma, delta G2, then IC points in Soroban's encodings), refuses any all-zero point, refuses delta = gamma (a key whose phase 2 never ran), and checks the points the host can check: for BLS12-381 every G1 and G2 point with `bls12_381_g1_is_on_curve`, `bls12_381_g2_is_on_curve` and the subgroup checks; for BN254 every G1 point with `bn254_g1_is_on_curve`. There is no BN254 G2 curve-check host function, so BN254 G2 points are checked off chain by the transcript verification. It computes `vk_hash = SHA-256(vk_bytes)` itself and stores `{vk_hash, final_hash, final_cid, beacon_hash, ledger}`. The hash is computed on chain, not supplied.
+- `register(id)` on `pyre-registry`, permissionless. The registry is fixed at deploy to one ceremony contract and copies every field from it (`ceremony(id)` and `final_of(id)`), so a caller supplies nothing but the id. A key registers once.
+- The contract cannot run the pairing checks in section 2 for a whole key (millions of group operations), so **binding `vk_bytes` to the transcript is verified off chain.** To avoid resting that on the opener alone, anyone who re-runs the transcript verification and the beacon step can call `attest(vk_hash, attester)` with `attester.require_auth()`, once per attester. [`../rehearsal/ceremony.mjs`](../rehearsal/ceremony.mjs) `attest` does the whole re-run from a fresh download and refuses to attest on any mismatch.
+- `lookup(vk_hash)` returns the record; `attesters(vk_hash, start)` lists attesters 50 at a time; `is_sealed(vk_hash, min_attestations)` is the one call an app's contract makes at setup to refuse a key that is not registered or has too few attestations.
+- The checker (`/check` in the web app) reads a deployed verifier's key from its contract storage, hashes it the same way, and shows the registry record and attestations, whether delta = gamma, and whether the contract has functions that look able to swap its key. Re-running the transcript itself is `ceremony.mjs check`.
 
 ## 8. Stellar host functions used
 

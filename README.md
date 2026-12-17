@@ -9,7 +9,8 @@
 
 ### Private apps on Stellar get their master key from many people at once, so no single laptop can ever fake a proof.
 
-[![Status](https://img.shields.io/badge/status-ceremony%20contract%20on%20testnet-f59e0b)](#live-status)
+[![Status](https://img.shields.io/badge/status-full%20flow%20on%20testnet-f59e0b)](#live-status)
+[![App](https://img.shields.io/badge/app-pyre--ceremony.vercel.app-2e0404)](https://pyre-ceremony.vercel.app)
 [![Network](https://img.shields.io/badge/Stellar-Soroban-000000)](https://developers.stellar.org)
 [![Proofs](https://img.shields.io/badge/Groth16-BN254%20·%20BLS12--381-7C3AED)](docs/PITCH.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -19,7 +20,7 @@
 
 </div>
 
-> **Status: building.** The ceremony contract runs on Stellar testnet with real contributions; nothing is on mainnet yet. Every row in [Live status](#live-status) says what exists today.
+> **Status: the whole flow runs on Stellar testnet; nothing is on mainnet yet.** Contribute from a browser with a passkey at **https://pyre-ceremony.vercel.app**, and check any deployed verifier at **https://pyre-ceremony.vercel.app/check**. The testnet record, every transaction linked: [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md). Every row in [Live status](#live-status) says what exists today.
 
 Almost every private app on Stellar proves things with Groth16, because today it is the only proof system on Stellar that is both cheap to check on-chain and actually hides the private inputs. Groth16 has one catch: each app needs a one-time key setup, and whoever runs that setup alone holds a secret that lets them fake any proof the app will ever accept. A privacy pool built that way could be drained by its own developer, and nobody on-chain could tell.
 
@@ -47,10 +48,13 @@ PYRE        ->  everyone who joins must collude to fake one proof
 | Real passkey signature verified in a Soroban contract | Done: 5 of 5 tests pass | [`experiments/passkey-on-soroban/`](experiments/passkey-on-soroban/) |
 | Verifying keys read from a live mainnet contract | Done | [`experiments/read-keys/mainnet-vk-sample.json`](experiments/read-keys/mainnet-vk-sample.json) |
 | **Forgery demonstration on Stellar's own BN254 pairing check: the maker of a one-person key forges a proof of a false statement; a key with no phase 2 is forgeable by anyone; one honest contribution stops both** | Done: 4 of 4 tests pass | [`experiments/forgery-demo/`](experiments/forgery-demo/) |
-| Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork` | Done on testnet: 17 tests pass and all 20 deliberately broken checks are caught; 3 real snarkjs contributions recorded on chain, beacon committed, final key reproduced byte for byte and `zkey verify` passes | [`contracts/ceremony/`](contracts/ceremony/), [`rehearsal/`](rehearsal/) |
-| Browser contribution app | Week 2 | — |
-| Seal registry, attestations, check page, forgery demonstration | Week 3 | — |
-| Mainnet deploy + Pyre's first public ceremony | Week 4 | — |
+| Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork`, `finalize` with on-chain key checks | Done on testnet | [`contracts/ceremony/`](contracts/ceremony/) |
+| Passkey account (`pyre-account`): WebAuthn P-256 checked in `__check_auth` | Done on testnet: a contribution signed through Soroban's real auth path in tests (no mocks), and 8 on testnet from browser passkeys | [`contracts/account/`](contracts/account/) |
+| Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1, live ceremony open | https://pyre-ceremony.vercel.app, [`app/`](app/) |
+| Registry, attestations, checker | Done on testnet: ceremony 1 finalized, registered, 2 attestations; checker reads deployed verifiers | https://pyre-ceremony.vercel.app/check, [`contracts/registry/`](contracts/registry/) |
+| Forgery demonstration on testnet | Done: forged proof accepted by a verifier holding a no-phase-2 key, refused by one holding the sealed key; a registry-gated verifier refuses the unsealed key | [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md) |
+| Tests | 51 contract tests, 11 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`) | [`contracts/`](contracts/), [`app/test/`](app/test/) |
+| Mainnet deploy + Pyre's first public ceremony | Not yet: real-device contributions, reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
 
 ## The 20-second pitch
 
@@ -116,12 +120,12 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 | Guarantee | Enforced by | Test |
 | --- | --- | --- |
 | A contribution must build on the previous one | `pyre-ceremony` previous-hash check | `a_stale_previous_hash_is_refused`; refused on testnet |
-| Each contribution is authorized by the device that made it | `require_auth` on the contributor's passkey smart account (secp256r1) | contract side: `a_contribution_without_the_contributors_authorization_is_refused`, `an_authorization_for_one_key_cannot_be_used_for_another`; passkey account: planned |
+| Each contribution is authorized by the device that made it | `require_auth` on the contributor's passkey smart account (secp256r1) | contract side: `a_contribution_without_the_contributors_authorization_is_refused`, `an_authorization_for_one_key_cannot_be_used_for_another`; account: `a_passkey_account_contributes_to_a_real_ceremony_without_mocked_auth`, `a_different_device_is_refused`, `an_assertion_without_user_verification_is_refused` |
 | Nothing can be added after the ceremony closes | `pyre-ceremony` window check | `a_contribution_after_commit_beacon_is_refused`; refused on testnet |
 | The final beacon was unknowable at close | beacon ledger committed before close | `commit_beacon_with_a_ledger_too_soon_is_refused` |
-| Every key extends the last one correctly | client check before each contribution + public `snarkjs zkey verify` + attestations | planned |
-| The registered key is the one submitted | key hash computed on-chain by `pyre-registry` | planned |
-| A contract can refuse an unregistered key | `pyre-registry` lookup | planned |
+| Every key extends the last one correctly | client check before each contribution + public `snarkjs zkey verify` + attestations | on testnet: a corrupt key recorded on chain was refused by the browser and by `ceremony.mjs check` |
+| The registered key is the one submitted | key points checked and key hash computed on chain by `finalize`; the registry copies every field from the ceremony contract | `finalize_records_a_real_bn254_key_and_computes_its_hash_on_chain`, `a_finalized_key_registers_with_every_field_read_from_the_ceremony` |
+| A contract can refuse an unregistered key | `pyre-registry` `is_sealed(vk_hash, min_attestations)` | `an_app_gated_on_the_registry_refuses_a_key_with_no_seal`; refused on testnet |
 
 ## Attack → test
 
@@ -131,7 +135,7 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 | Replay one passkey signature on a different key | the signature covers the key hashes and file, so it fails (`an_authorization_for_one_key_cannot_be_used_for_another`) |
 | Slip in a contribution after closing | window check refuses it (`a_contribution_after_commit_beacon_is_refused`) |
 | Pick the beacon after seeing the final key | beacon ledger must be committed before close, at least `delay` ledgers ahead (`commit_beacon_with_a_ledger_too_soon_is_refused`) |
-| Register a key that the ceremony did not produce | registry only accepts the finalised transcript's key; the verifier re-run exposes a mismatch (planned test) |
+| Register a key that the ceremony did not produce | only the opener can `finalize`, only after the beacon ledger; the registry takes the key only from the ceremony contract; attesters re-run the transcript and refuse to attest on a mismatch (`ceremony.mjs attest`) |
 | One person poses as many contributors | does not break safety: one honest contributor is enough, and anyone can add their own (documented, by design) |
 | Coordinator censors a contributor or withholds a file | `contribute` is permissionless through any RPC; files are content-addressed; `fork` continues from the last valid step (`fork_from_a_past_index_continues_from_that_key`) |
 | Key with no phase-2 step (delta = gamma) used to forge a proof | `forged_proof_of_a_false_statement_passes_on_a_key_with_no_phase_2` shows the attack passes Stellar's pairing check; `the_same_forgery_fails_after_one_honest_contribution` shows one honest contribution stops it; the checker flags delta = gamma |
@@ -170,7 +174,7 @@ Each week is done only when every criterion below is met and its evidence is pub
 
 ## Tech stack
 
-Soroban (Rust) for the ceremony and registry contracts · snarkjs for stage-two contributions, the beacon and transcript checks · passkey smart accounts (Stellar Smart Account Kit) with WebAuthn verified by Stellar's native secp256r1 host function · Stellar RPC for reads · content-addressed storage for key files · a static web client.
+Soroban (Rust) for the ceremony and registry contracts · snarkjs for stage-two contributions, the beacon and transcript checks · a passkey account contract (`pyre-account`, one WebAuthn signer) verified with Stellar's native secp256r1 host function · a fee sponsor that pays for account deploys and contributions · Stellar RPC for reads · content-addressed storage for key files · a static web client.
 
 ## Documentation
 

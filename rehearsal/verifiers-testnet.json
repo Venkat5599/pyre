@@ -1,0 +1,33 @@
+{
+ "ceremony_id": 1,
+ "sealed_vk": "final key of ceremony 1",
+ "no_phase_2": {
+  "ok": true,
+  "id": "CCRC6FBNJMTHN3OWRRAXTUKDKKMSVQVIGRKRNPFVMJBTOI7PNZR67P73"
+ },
+ "sealed": {
+  "ok": true,
+  "id": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR"
+ },
+ "refused": {
+  "ok": false,
+  "error": "Error(Contract, #1)"
+ },
+ "calls": {
+  "honest_on_sealed": {
+   "result": "true",
+   "attempt": 1,
+   "tx": "d4c35d7eea47720e9f7605474baf7608a4c46eed85ee2be1c590b78ce7d6220b"
+  },
+  "forged_on_no_phase_2": {
+   "result": "true",
+   "attempt": 1,
+   "tx": "aac2cd13ad9fe673a978d74e5effc5b7d2dce868e8c2a0ad5640746777cad14d"
+  },
+  "forged_on_sealed": {
+   "result": "false",
+   "attempt": 1,
+   "tx": "1f0753ff5768427b72a4524d80178e3ac3c0a7cde48a50c53b10b1157e91c2d3"
+  }
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "network": "testnet",
+ "opener": "GAQVLM5DBUJXOK4QRVBECKINFZWELO6DOARWAFLX7KTYAO6O4M43ZZFL",
+ "sponsor": "GCYK6YJXDUNY4JA7O2AANUUH44W32NETLSSHWEVAMC5JXNSAV7DD4LX5",
+ "ceremony": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+ "registry": "CBSAURTOGT3VASQGYBJOMZHXTCCFQCRVKCBQTASGR52HYZK3LP3W7ZVO",
+ "account_wasm": "c58d7d0a1f52d2c99c90a7d6c3ca0ec9c4dc405d1e3a857afd988f8912bcf2af",
+ "verifier_wasm": "1cb640046ed805c2fafbeaf191be157e609eba066a995053da5830dea5bed23f",
+ "ceremony_id": 4,
+ "k0": {
+  "sha256": "1974d3369c72ce0d3c950d3d1e3c9df114d72806c7314ea1598b795f80e4fe8c",
+  "cid": "bafkreiazotjtnhdszygtzfinhupdzhprctlsqbwhgfhkcwmlpfpybzh6rq"
+ },
+ "circuit_sha256": "85342b9193ec76169c4331f90dae3cf4b037a26ab1d0f03e76e0513d84d8ea45",
+ "ptau_sha256": "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6",
+ "blob_base": "https://qd7bbkjpqncfryu4.public.blob.vercel-storage.com",
+ "circuit_url": "https://qd7bbkjpqncfryu4.public.blob.vercel-storage.com/files/bafkreiefgqvzde7moyljyqzr7eg24phuwa32e2vr2dyd45xake6yjwhkiu/circuit.r1cs",
+ "ptau_url": "https://pse-trusted-setup-ppot.s3.eu-central-1.amazonaws.com/pot28_0080/ppot_0080_08.ptau",
+ "rehearsal_ceremony_id": 1,
+ "verifiers": {
+  "sealed": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+  "no_phase_2": "CCRC6FBNJMTHN3OWRRAXTUKDKKMSVQVIGRKRNPFVMJBTOI7PNZR67P73"
+ }
+}

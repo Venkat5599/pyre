@@ -1,0 +1,478 @@
+{
+ "deployment": {
+  "network": "testnet",
+  "opener": "GAQVLM5DBUJXOK4QRVBECKINFZWELO6DOARWAFLX7KTYAO6O4M43ZZFL",
+  "sponsor": "GCYK6YJXDUNY4JA7O2AANUUH44W32NETLSSHWEVAMC5JXNSAV7DD4LX5",
+  "ceremony": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+  "registry": "CBSAURTOGT3VASQGYBJOMZHXTCCFQCRVKCBQTASGR52HYZK3LP3W7ZVO",
+  "account_wasm": "c58d7d0a1f52d2c99c90a7d6c3ca0ec9c4dc405d1e3a857afd988f8912bcf2af",
+  "verifier_wasm": "1cb640046ed805c2fafbeaf191be157e609eba066a995053da5830dea5bed23f",
+  "ceremony_id": 4,
+  "k0": {
+   "sha256": "1974d3369c72ce0d3c950d3d1e3c9df114d72806c7314ea1598b795f80e4fe8c",
+   "cid": "bafkreiazotjtnhdszygtzfinhupdzhprctlsqbwhgfhkcwmlpfpybzh6rq"
+  },
+  "circuit_sha256": "85342b9193ec76169c4331f90dae3cf4b037a26ab1d0f03e76e0513d84d8ea45",
+  "ptau_sha256": "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6",
+  "blob_base": "https://qd7bbkjpqncfryu4.public.blob.vercel-storage.com",
+  "circuit_url": "https://qd7bbkjpqncfryu4.public.blob.vercel-storage.com/files/bafkreiefgqvzde7moyljyqzr7eg24phuwa32e2vr2dyd45xake6yjwhkiu/circuit.r1cs",
+  "ptau_url": "https://pse-trusted-setup-ppot.s3.eu-central-1.amazonaws.com/pot28_0080/ppot_0080_08.ptau",
+  "rehearsal_ceremony_id": 1,
+  "verifiers": {
+   "sealed": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+   "no_phase_2": "CCRC6FBNJMTHN3OWRRAXTUKDKKMSVQVIGRKRNPFVMJBTOI7PNZR67P73"
+  }
+ },
+ "transactions": [
+  {
+   "time": "2026-12-17T09:26:34Z",
+   "from": "pyre-opener",
+   "tx": "87300c49d376dd11b8091ac861bbe1d8e50d88311df24e610a02478033b32a3c",
+   "ok": true,
+   "function": "uploadcontractwasm",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:26:39Z",
+   "from": "pyre-opener",
+   "tx": "ca079b27cb89189c1e3f3a3118e471c9f4079a1584fd1584d897c985e615257b",
+   "ok": true,
+   "function": "createcontract",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:26:49Z",
+   "from": "pyre-opener",
+   "tx": "b18c922cc0bc79f2c8680e7c829efd69f3f760aaffb2e89b2e7f80e1334005cd",
+   "ok": true,
+   "function": "open",
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:26:54Z",
+   "from": "pyre-alice",
+   "tx": "461469b5ab3711f5c347e3dca77096b0bdfa997642c0d0be9fc96d7eef49b6a4",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:27:04Z",
+   "from": "pyre-bob",
+   "tx": "1ab042d97f98544bb1a0cd0dd12d6b2a807b9572f84a971a1445d5f2c5c35927",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:27:09Z",
+   "from": "pyre-carol",
+   "tx": "2c2ec9b925b511392f1dfd7c1fcee897c95b1bc308e6397fced1d30c178c143a",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T09:27:19Z",
+   "from": "pyre-opener",
+   "tx": "8ac427034c807a58fea885462095c58c0adc302b52caf4f0a59ce4dd31e91ec4",
+   "ok": true,
+   "function": "commit_beacon",
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:14Z",
+   "from": "pyre-opener",
+   "tx": "25d6fefabc69890ac8630aaee46a1d6f53dd021be73e90a73da7ab42fbda8466",
+   "ok": true,
+   "function": "uploadcontractwasm",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:19Z",
+   "from": "pyre-opener",
+   "tx": "18347739d6bb28934540958f32f102f81d93612a9fd981e9d564ac836b003b44",
+   "ok": true,
+   "function": "createcontract",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:29Z",
+   "from": "pyre-opener",
+   "tx": "c0a1390efb43f2088a83ec416c21e94b8c04949f7364a25165ddae6683c8a7c1",
+   "ok": true,
+   "function": "uploadcontractwasm",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:34Z",
+   "from": "pyre-opener",
+   "tx": "cdc23106724a8a2c97096ed9b3ff640c6232e0709b125e464254b33d9862f5e3",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:09:39Z",
+   "from": "pyre-opener",
+   "tx": "82b3934e213ec2310684557449ebe44655202146bbd948013f333ef0e485815c",
+   "ok": true,
+   "function": "uploadcontractwasm",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:44Z",
+   "from": "pyre-opener",
+   "tx": "09f386ff5be883a4fa9daa89f01b465692ba8640c46d7fc52534ea03ea941ce7",
+   "ok": true,
+   "function": "uploadcontractwasm",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:09:54Z",
+   "from": "pyre-opener",
+   "tx": "56996be8f15f23d7c4c7cef682af28945067d926013975953253f9a000c7dd23",
+   "ok": true,
+   "function": "open",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:11:44Z",
+   "from": "pyre-sponsor",
+   "tx": "90eed5004f9730bc7131352aea96967db50d123dca11453dbf1b982f947073b6",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:11:49Z",
+   "from": "pyre-sponsor",
+   "tx": "2b8e343607e1970edc13b50a03fa2fd8a1f0df1e9009e7ed9637cdf70347dff8",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:13:14Z",
+   "from": "pyre-sponsor",
+   "tx": "5b1a348935181e24393503087990572828fe55f8ad46bf245f77455eebd5ddd7",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:13:34Z",
+   "from": "pyre-sponsor",
+   "tx": "3909b500a47f4fcbf2583791311922311930623b0f87f3172aee4e98ece7493b",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:13:44Z",
+   "from": "pyre-sponsor",
+   "tx": "cf8f0d31437a091bca11a8767c2e9c1547f6a84304fb095c1b53bc62ecd0dc11",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:13:54Z",
+   "from": "pyre-sponsor",
+   "tx": "092e26f4bd3bb19deed7c2489264fbb0540acb2cef1be6a64869b0746222f432",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:14:04Z",
+   "from": "pyre-sponsor",
+   "tx": "da5658e29c2068373de5f56c69bf74460d8b72bec801c0cf38024a65a72a818d",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:14:14Z",
+   "from": "pyre-sponsor",
+   "tx": "532a7eb883f876c0f03311b642c1b6faa8c422d3509a80ca9b1993b04b98b795",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:14:24Z",
+   "from": "pyre-sponsor",
+   "tx": "26feb731328ef26dfa1ffca62b459e029e21721708c090c08cda0ba2cf34c366",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:14:34Z",
+   "from": "pyre-sponsor",
+   "tx": "c3be81550121373fe0cbf05e14b48e2824d69510cfb759976ffcc921d362cd1e",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:14:44Z",
+   "from": "pyre-sponsor",
+   "tx": "2d3f37071932cc6abcded5951dc1a3e45502166f2410fb5d823d988d742eee7f",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:15:09Z",
+   "from": "pyre-opener",
+   "tx": "9fe8c4f8e9de40f9c948683c99529727c96576687a857eb3d8901f092c9e5275",
+   "ok": true,
+   "function": "open",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:15:14Z",
+   "from": "pyre-bob",
+   "tx": "4c4a6da25a013c001090ee1c17e0e6f206daf56c17b10bd870e710cd1cb6f88d",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:15:34Z",
+   "from": "pyre-sponsor",
+   "tx": "39f9633f38ab4b333e84e5af3097268422d7666bfb4e1604a9cb8e3bcd9fb23f",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:15:49Z",
+   "from": "pyre-carol",
+   "tx": "6959cbb1a8011bac3a49af4d77bb50276144dc7db53a7da8b79fe7a3f33eed1b",
+   "ok": true,
+   "function": "fork",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:16:04Z",
+   "from": "pyre-sponsor",
+   "tx": "3a5b19baf06f6068c9841b6610bbd6cac6de41f3806a676bb9edc0a31e2aab21",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:16:09Z",
+   "from": "pyre-sponsor",
+   "tx": "7080f96d8b97296db9751414d05dbdfb9fc4cddc2a29169f00c5f731c7eb6cc5",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:16:29Z",
+   "from": "pyre-opener",
+   "tx": "cf26facbac9b8c314a2104d853d1119f0425dd40b331b834b613f5a458247e96",
+   "ok": true,
+   "function": "commit_beacon",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:22:54Z",
+   "from": "pyre-opener",
+   "tx": "95066ca56ffd54ef5a0a95bccaeeb9aa58d8bf482b1f4321fef1b5086675d257",
+   "ok": true,
+   "function": "finalize",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:23:04Z",
+   "from": "pyre-opener",
+   "tx": "f9112174355ca4979d0ef7dbc50197cafb23c2b8253151a6e71b2e965c75fafe",
+   "ok": true,
+   "function": "register",
+   "contract": "CBSAURTOGT3VASQGYBJOMZHXTCCFQCRVKCBQTASGR52HYZK3LP3W7ZVO",
+   "contract_name": "registry"
+  },
+  {
+   "time": "2026-12-17T10:23:24Z",
+   "from": "pyre-alice",
+   "tx": "43597a4aeac0c58d5b9f1e3415c9b92cfb299bc4a279d1870f02dba0cffbb49d",
+   "ok": true,
+   "function": "attest",
+   "contract": "CBSAURTOGT3VASQGYBJOMZHXTCCFQCRVKCBQTASGR52HYZK3LP3W7ZVO",
+   "contract_name": "registry"
+  },
+  {
+   "time": "2026-12-17T10:23:44Z",
+   "from": "pyre-bob",
+   "tx": "09037151e5336f68d1ececd22aef4560bf3f8bb8c9037e4b684ef33092c8517a",
+   "ok": true,
+   "function": "attest",
+   "contract": "CBSAURTOGT3VASQGYBJOMZHXTCCFQCRVKCBQTASGR52HYZK3LP3W7ZVO",
+   "contract_name": "registry"
+  },
+  {
+   "time": "2026-12-17T10:24:34Z",
+   "from": "pyre-opener",
+   "tx": "3c6668ed7797092a7215cccc6d8bf235aabc0dfaa08304a1c7ac1181a961a2f2",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:24:39Z",
+   "from": "pyre-carol",
+   "tx": "d0fc85dd85f0fb970a5364bcad302fc4e1cf0804ddb76b1b8c45313d32973e5d",
+   "ok": true,
+   "function": "verify",
+   "contract": "CAOMPEDN63X3TDKUSBQFSIZWHMZ2UYY5LQZ5HTCXVSZX5VLQ2GLO6ABF",
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:24:54Z",
+   "from": "pyre-opener",
+   "tx": "36d9b33f9dbeb0a11601c1ddd5104d5a0028f9e6b2938b9758d675e136b0709d",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:24:59Z",
+   "from": "pyre-opener",
+   "tx": "93137ff3ca078d174164037468efb06dff56abced63f5368a95759d87642c113",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:25:09Z",
+   "from": "pyre-carol",
+   "tx": "47703e16cda5b6741bd2d65bfe84d8a0fe4d219441845b57a759d97e70a205bc",
+   "ok": true,
+   "function": "verify",
+   "contract": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+   "contract_name": "verifier (sealed)"
+  },
+  {
+   "time": "2026-12-17T10:25:19Z",
+   "from": "pyre-carol",
+   "tx": "03343ba2e6d9b0dd10b62e156e67b387ae78c87a7e69d863bade1790643bafdc",
+   "ok": true,
+   "function": "verify",
+   "contract": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+   "contract_name": "verifier (sealed)"
+  },
+  {
+   "time": "2026-12-17T10:25:54Z",
+   "from": "pyre-carol",
+   "tx": "d4c35d7eea47720e9f7605474baf7608a4c46eed85ee2be1c590b78ce7d6220b",
+   "ok": true,
+   "function": "verify",
+   "contract": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+   "contract_name": "verifier (sealed)"
+  },
+  {
+   "time": "2026-12-17T10:25:59Z",
+   "from": "pyre-carol",
+   "tx": "aac2cd13ad9fe673a978d74e5effc5b7d2dce868e8c2a0ad5640746777cad14d",
+   "ok": true,
+   "function": "verify",
+   "contract": "CCRC6FBNJMTHN3OWRRAXTUKDKKMSVQVIGRKRNPFVMJBTOI7PNZR67P73",
+   "contract_name": "verifier (no phase 2)"
+  },
+  {
+   "time": "2026-12-17T10:26:09Z",
+   "from": "pyre-carol",
+   "tx": "1f0753ff5768427b72a4524d80178e3ac3c0a7cde48a50c53b10b1157e91c2d3",
+   "ok": true,
+   "function": "verify",
+   "contract": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
+   "contract_name": "verifier (sealed)"
+  },
+  {
+   "time": "2026-12-17T10:26:34Z",
+   "from": "pyre-opener",
+   "tx": "9b213ebbf49e11b75351e81630fcd175773c3d8e573313139ce37b674872478e",
+   "ok": true,
+   "function": "open",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:27:29Z",
+   "from": "pyre-sponsor",
+   "tx": "28003a7bcffb203733d6ccddb27426a6ee93564de961e96aa57d39f5dac59f48",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:27:34Z",
+   "from": "pyre-sponsor",
+   "tx": "1dbfc1650fea572f641df3499587073ae2c4b9f61f697d0f06be72fd87f84153",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  },
+  {
+   "time": "2026-12-17T10:27:59Z",
+   "from": "pyre-sponsor",
+   "tx": "b3fcac8c13e57c76526f538c96f48225982c6ad30246842b9817d9ad83fcaefe",
+   "ok": true,
+   "function": "createcontractv2",
+   "contract": null,
+   "contract_name": "other"
+  },
+  {
+   "time": "2026-12-17T10:28:09Z",
+   "from": "pyre-sponsor",
+   "tx": "a9035293c45e48e07a8d770cd645b029ded0b055fd487fbe700f6ddfcf87165e",
+   "ok": true,
+   "function": "contribute",
+   "contract": "CDGE3HXYSWTETIAV4B5LQQERWGGUWCAJHTXVGK7H3MPYYNKIO3VVXGU5",
+   "contract_name": "ceremony"
+  }
+ ]
+}
