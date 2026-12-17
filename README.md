@@ -9,7 +9,7 @@
 
 ### Private apps on Stellar get their master key from many people at once, so no single laptop can ever fake a proof.
 
-[![Status](https://img.shields.io/badge/status-design%20complete%20·%2030--day%20build-f59e0b)](#live-status)
+[![Status](https://img.shields.io/badge/status-ceremony%20contract%20on%20testnet-f59e0b)](#live-status)
 [![Network](https://img.shields.io/badge/Stellar-Soroban-000000)](https://developers.stellar.org)
 [![Proofs](https://img.shields.io/badge/Groth16-BN254%20·%20BLS12--381-7C3AED)](docs/PITCH.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -19,7 +19,7 @@
 
 </div>
 
-> **Status: design complete, build sprint starting.** Nothing below is deployed yet. Every row in [Live status](#live-status) says what exists today.
+> **Status: building.** The ceremony contract runs on Stellar testnet with real contributions; nothing is on mainnet yet. Every row in [Live status](#live-status) says what exists today.
 
 Almost every private app on Stellar proves things with Groth16, because today it is the only proof system on Stellar that is both cheap to check on-chain and actually hides the private inputs. Groth16 has one catch: each app needs a one-time key setup, and whoever runs that setup alone holds a secret that lets them fake any proof the app will ever accept. A privacy pool built that way could be drained by its own developer, and nobody on-chain could tell.
 
@@ -47,7 +47,7 @@ PYRE        ->  everyone who joins must collude to fake one proof
 | Real passkey signature verified in a Soroban contract | Done: 5 of 5 tests pass | [`experiments/passkey-on-soroban/`](experiments/passkey-on-soroban/) |
 | Verifying keys read from a live mainnet contract | Done | [`experiments/read-keys/mainnet-vk-sample.json`](experiments/read-keys/mainnet-vk-sample.json) |
 | **Forgery demonstration on Stellar's own BN254 pairing check: the maker of a one-person key forges a proof of a false statement; a key with no phase 2 is forgeable by anyone; one honest contribution stops both** | Done: 4 of 4 tests pass | [`experiments/forgery-demo/`](experiments/forgery-demo/) |
-| Ceremony contract (Soroban) | Week 1 of the sprint | — |
+| Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork` | Done on testnet: 17 tests pass and all 20 deliberately broken checks are caught; 3 real snarkjs contributions recorded on chain, beacon committed, final key reproduced byte for byte and `zkey verify` passes | [`contracts/ceremony/`](contracts/ceremony/), [`rehearsal/`](rehearsal/) |
 | Browser contribution app | Week 2 | — |
 | Seal registry, attestations, check page, forgery demonstration | Week 3 | — |
 | Mainnet deploy + Pyre's first public ceremony | Week 4 | — |
@@ -115,10 +115,10 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 
 | Guarantee | Enforced by | Test |
 | --- | --- | --- |
-| A contribution must build on the previous one | `pyre-ceremony` previous-hash check | planned |
-| Each contribution is authorized by the device that made it | `require_auth` on the contributor's passkey smart account (secp256r1) | planned |
-| Nothing can be added after the ceremony closes | `pyre-ceremony` window check | planned |
-| The final beacon was unknowable at close | beacon ledger committed before close | planned |
+| A contribution must build on the previous one | `pyre-ceremony` previous-hash check | `a_stale_previous_hash_is_refused`; refused on testnet |
+| Each contribution is authorized by the device that made it | `require_auth` on the contributor's passkey smart account (secp256r1) | contract side: `a_contribution_without_the_contributors_authorization_is_refused`, `an_authorization_for_one_key_cannot_be_used_for_another`; passkey account: planned |
+| Nothing can be added after the ceremony closes | `pyre-ceremony` window check | `a_contribution_after_commit_beacon_is_refused`; refused on testnet |
+| The final beacon was unknowable at close | beacon ledger committed before close | `commit_beacon_with_a_ledger_too_soon_is_refused` |
 | Every key extends the last one correctly | client check before each contribution + public `snarkjs zkey verify` + attestations | planned |
 | The registered key is the one submitted | key hash computed on-chain by `pyre-registry` | planned |
 | A contract can refuse an unregistered key | `pyre-registry` lookup | planned |
@@ -127,13 +127,13 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 
 | The abuse | What answers it |
 | --- | --- |
-| Insert a contribution that skips the previous key | previous-hash check refuses it (planned test) |
-| Replay one passkey signature on a different key | the signature covers the key hash, so it fails (planned test) |
-| Slip in a contribution after closing | window check refuses it (planned test) |
-| Pick the beacon after seeing the final key | beacon ledger must be committed before close (planned test) |
+| Insert a contribution that skips the previous key | previous-hash check refuses it (`a_stale_previous_hash_is_refused`) |
+| Replay one passkey signature on a different key | the signature covers the key hashes and file, so it fails (`an_authorization_for_one_key_cannot_be_used_for_another`) |
+| Slip in a contribution after closing | window check refuses it (`a_contribution_after_commit_beacon_is_refused`) |
+| Pick the beacon after seeing the final key | beacon ledger must be committed before close, at least `delay` ledgers ahead (`commit_beacon_with_a_ledger_too_soon_is_refused`) |
 | Register a key that the ceremony did not produce | registry only accepts the finalised transcript's key; the verifier re-run exposes a mismatch (planned test) |
 | One person poses as many contributors | does not break safety: one honest contributor is enough, and anyone can add their own (documented, by design) |
-| Coordinator censors a contributor or withholds a file | `contribute` is permissionless through any RPC; files are content-addressed; `fork` continues from the last valid step (planned test) |
+| Coordinator censors a contributor or withholds a file | `contribute` is permissionless through any RPC; files are content-addressed; `fork` continues from the last valid step (`fork_from_a_past_index_continues_from_that_key`) |
 | Key with no phase-2 step (delta = gamma) used to forge a proof | `forged_proof_of_a_false_statement_passes_on_a_key_with_no_phase_2` shows the attack passes Stellar's pairing check; `the_same_forgery_fails_after_one_honest_contribution` shows one honest contribution stops it; the checker flags delta = gamma |
 
 ## Why Stellar is load-bearing

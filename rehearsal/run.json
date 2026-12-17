@@ -1,0 +1,104 @@
+{
+ "network": "testnet",
+ "steps": [
+  {
+   "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+   "tx": "ca079b27cb89189c1e3f3a3118e471c9f4079a1584fd1584d897c985e615257b",
+   "what": "deploy",
+   "upload_tx": "87300c49d376dd11b8091ac861bbe1d8e50d88311df24e610a02478033b32a3c"
+  },
+  {
+   "id": 1,
+   "k0": "1974d3369c72ce0d3c950d3d1e3c9df114d72806c7314ea1598b795f80e4fe8c",
+   "tx": "b18c922cc0bc79f2c8680e7c829efd69f3f760aaffb2e89b2e7f80e1334005cd",
+   "what": "open"
+  },
+  {
+   "by": "alice",
+   "account": "GDV23W67ANCDVGW5M7P56KTMQIKO44WGZIXQT4HBQ3MWO7ED36HHKV3W",
+   "index": 1,
+   "prev": "1974d3369c72ce0d3c950d3d1e3c9df114d72806c7314ea1598b795f80e4fe8c",
+   "new": "d14176369aacff40daa039721921cf71d51fc240f3ef332f857b521a7b7e086a",
+   "cid": "bafkreigrif3dngvm75anvibzoimsdt3r2up4eqht54zs7bl3kinhw7qini",
+   "tx": "461469b5ab3711f5c347e3dca77096b0bdfa997642c0d0be9fc96d7eef49b6a4",
+   "what": "contribute"
+  },
+  {
+   "by": "bob",
+   "account": "GCEU55IVJ5ATL3M77ULLEMB6EDGNVTNW7SPNWIBYQOEUOHZE5J5QI4QA",
+   "index": 2,
+   "prev": "d14176369aacff40daa039721921cf71d51fc240f3ef332f857b521a7b7e086a",
+   "new": "7fd08f1bc1c0ab73f86854dd4cd5403fc3f0e6de86cf09bbc2626db2b2341b52",
+   "cid": "bafkreid72chrxqoavnz7q2cu3vgnkqb7ypyonxugz4e3xqtcnwzlena3ki",
+   "tx": "1ab042d97f98544bb1a0cd0dd12d6b2a807b9572f84a971a1445d5f2c5c35927",
+   "what": "contribute"
+  },
+  {
+   "by": "carol",
+   "account": "GBP7YXDSKZA6F6HP77OYCBF5VIOI4TLCE2P42HE3AWMQZUW3VP67XYIR",
+   "index": 3,
+   "prev": "7fd08f1bc1c0ab73f86854dd4cd5403fc3f0e6de86cf09bbc2626db2b2341b52",
+   "new": "774cf99fa9fb91bd63740cbeedcfc64e1ed81faa65402190a248904460ff4ceb",
+   "cid": "bafkreidxjt4z7kp3sg6wg5amx3w47rsod3mb7ktfiaqzbisisbcgb72m5m",
+   "tx": "2c2ec9b925b511392f1dfd7c1fcee897c95b1bc308e6397fced1d30c178c143a",
+   "what": "contribute"
+  },
+  {
+   "refused": true,
+   "contract_error": 3,
+   "what": "stale contribution refused"
+  },
+  {
+   "ledger": 6295210,
+   "tx": "8ac427034c807a58fea885462095c58c0adc302b52caf4f0a59ce4dd31e91ec4",
+   "what": "commit_beacon"
+  },
+  {
+   "refused": true,
+   "contract_error": 2,
+   "what": "contribution after close refused"
+  },
+  {
+   "ledger": 6295210,
+   "ledger_hash": "dd0135efb26fb7c0d7c706a530302ff11ef8a87878a49a4b121fcc119d41469f",
+   "final": "f6d086319af7884cce8f82413d152c258385754479f8f18c3067608c39af6286",
+   "what": "beacon applied off chain"
+  },
+  {
+   "ok": true,
+   "what": "snarkjs zkey verify"
+  },
+  {
+   "count": 3,
+   "head": "774cf99fa9fb91bd63740cbeedcfc64e1ed81faa65402190a248904460ff4ceb",
+   "beacon_ledger": 6295210,
+   "what": "read back"
+  }
+ ],
+ "circuit_sha256": "85342b9193ec76169c4331f90dae3cf4b037a26ab1d0f03e76e0513d84d8ea45",
+ "ptau_sha256": "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6",
+ "ptau": "ppot_0080_08.ptau (public perpetual powers of tau)",
+ "contract": "CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+ "deploy_tx": "ca079b27cb89189c1e3f3a3118e471c9f4079a1584fd1584d897c985e615257b",
+ "ceremony_id": 1,
+ "beacon_ledger": 6295210,
+ "beacon_hash": "dd0135efb26fb7c0d7c706a530302ff11ef8a87878a49a4b121fcc119d41469f",
+ "final_sha256": "f6d086319af7884cce8f82413d152c258385754479f8f18c3067608c39af6286",
+ "zkey_verify": true,
+ "onchain_state": {
+  "base": 0,
+  "beacon_ledger": 6295210,
+  "circuit_hash": "85342b9193ec76169c4331f90dae3cf4b037a26ab1d0f03e76e0513d84d8ea45",
+  "count": 3,
+  "curve": "Bn254",
+  "delay": 12,
+  "head": "774cf99fa9fb91bd63740cbeedcfc64e1ed81faa65402190a248904460ff4ceb",
+  "min_contributors": 3,
+  "opened_ledger": 6295191,
+  "opener": "GAQVLM5DBUJXOK4QRVBECKINFZWELO6DOARWAFLX7KTYAO6O4M43ZZFL",
+  "parent": 0,
+  "ptau_hash": "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6"
+ },
+ "explorer": "https://stellar.expert/explorer/testnet/contract/CBHSOUT44TWB2ID5LSHZ3H33YBNYGYDYMM3K7FXJONF4Y2JNHASNLX2G",
+ "upload_tx": "87300c49d376dd11b8091ac861bbe1d8e50d88311df24e610a02478033b32a3c"
+}

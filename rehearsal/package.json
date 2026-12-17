@@ -1,0 +1,6 @@
+{
+  "name": "pyre-rehearsal",
+  "private": true,
+  "type": "module",
+  "dependencies": { "circom2": "^0.2.23", "snarkjs": "^0.7.5" }
+}

@@ -1,0 +1,5 @@
+node_modules/
+ppot_*.ptau
+*.wasm
+*.sym
+!keys/*.zkey
