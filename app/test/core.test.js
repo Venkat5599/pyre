@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { Address, Keypair, StrKey, authorizeEntry, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import * as snarkjs from "snarkjs";
-import { cidRaw, config, sha256Hex, storeKey, assertContributeEntry, accountAddress } from "../server/core.js";
+import { cidRaw, config, sha256Hex, uploadRules, assertContributeEntry, accountAddress, MAX_KEY_BYTES } from "../server/core.js";
+import { countRecent, checkSponsor, limits } from "../server/limits.js";
+import { makeStamp, stampOk } from "../src/stamp.js";
 import { handle } from "../server/routes.js";
 import { signaturePayload, signatureScVal, contributeArgs } from "../src/entry.js";
 import { derToLowS } from "../src/passkey.js";
@@ -47,16 +49,70 @@ test("key files are named by the same CID the rehearsal recorded on chain", () =
   assert.equal(sha256Hex(k1), step.new);
 });
 
-test("storeKey keeps only real .zkey files under their CID", async () => {
+test("a browser may upload one key file only to its own content address", () => {
   const k1 = new Uint8Array(readFileSync(new URL("keys/k1.zkey", R)));
-  let stored;
-  const r = await storeKey(cfg, k1, async (path, b) => { stored = { path, n: b.length }; return `https://x/${path}`; });
-  assert.equal(stored.path, `zkeys/${r.cid}.zkey`);
-  assert.equal(stored.n, k1.length);
-  await assert.rejects(storeKey(cfg, new Uint8Array(0), async () => ""), /empty/);
-  await assert.rejects(storeKey(cfg, new TextEncoder().encode("hello world"), async () => ""), /not a .zkey/);
-  const big = new Uint8Array(4 * 1024 * 1024 + 1); big.set(new TextEncoder().encode("zkey"));
-  await assert.rejects(storeKey(cfg, big, async () => ""), /above/);
+  const cid = cidRaw(k1), sha = sha256Hex(k1);
+  const ok = uploadRules(`zkeys/${cid}.zkey`, JSON.stringify({ sha256: sha, bytes: k1.length }), 1000);
+  assert.deepEqual(ok.allowedContentTypes, ["application/octet-stream"]);
+  assert.equal(ok.maximumSizeInBytes, k1.length);
+  assert.equal(ok.allowOverwrite, false);
+  assert.equal(ok.addRandomSuffix, false);
+  assert.equal(ok.validUntil, 1000 + 10 * 60 * 1000);
+  const p = (o) => JSON.stringify({ sha256: sha, bytes: k1.length, ...o });
+  assert.throws(() => uploadRules(`files/${cid}.zkey`, p()), /zkeys/);
+  assert.throws(() => uploadRules(`zkeys/${cid}.zkey/../x`, p()), /zkeys/);
+  assert.throws(() => uploadRules(`zkeys/${cid}.zkey`, "nope"), /JSON/);
+  assert.throws(() => uploadRules(`zkeys/${cid}.zkey`, p({ sha256: "00".repeat(32) })), /content address/);
+  assert.throws(() => uploadRules(`zkeys/${cidRaw(new Uint8Array([1]))}.zkey`, p()), /content address/);
+  assert.throws(() => uploadRules(`zkeys/${cid}.zkey`, p({ bytes: MAX_KEY_BYTES + 1 })), /at most/);
+  assert.throws(() => uploadRules(`zkeys/${cid}.zkey`, p({ bytes: 0 })), /at most/);
+  // Large keys are allowed now: the limit is storage's, not the function body's.
+  assert.equal(uploadRules(`zkeys/${cid}.zkey`, p({ bytes: 300 * 1024 * 1024 })).maximumSizeInBytes, 300 * 1024 * 1024);
+});
+
+test("an account stamp is bound to its credential and key", async () => {
+  const pk = "04" + "ab".repeat(64), cred = "Y3JlZGVudGlhbC1vbmUtdGVzdA";
+  const nonce = await makeStamp(pk, cred, 12);
+  assert.ok(stampOk(pk, cred, nonce, 12));
+  assert.ok(!stampOk(pk, cred + "x", nonce, 12) || !stampOk(pk, cred + "y", nonce, 12));
+  assert.ok(!stampOk("04" + "cd".repeat(64), cred, nonce, 20));
+  assert.ok(!stampOk(pk, cred, -1, 12));
+  assert.ok(!stampOk(pk, cred, "7", 12));
+  assert.ok(!stampOk(pk, cred, undefined, 12));
+});
+
+test("the sponsor counts its own last hour of deploys and contributions from Horizon records", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const op = (min, fn, type = "invoke_host_function") => ({ type, function: fn, created_at: new Date(now - min * 60000).toISOString() });
+  const recs = [
+    op(1, "HostFunctionTypeHostFunctionTypeInvokeContract"),
+    op(5, "HostFunctionTypeHostFunctionTypeCreateContractV2"),
+    op(9, "HostFunctionTypeHostFunctionTypeInvokeContract"),
+    op(20, "", "payment"),
+    op(59, "HostFunctionTypeHostFunctionTypeCreateContractV2"),
+    op(61, "HostFunctionTypeHostFunctionTypeInvokeContract"),
+    op(90, "HostFunctionTypeHostFunctionTypeCreateContractV2"),
+  ];
+  assert.deepEqual(countRecent(recs, now), { account: 2, invoke: 2 });
+  assert.deepEqual(limits({}), { floorXlm: 50, accountsPerHour: 60, contributionsPerHour: 120 });
+});
+
+test("the sponsor refuses to pay when it is low or over its hourly cap", async () => {
+  const now = new Date().toISOString();
+  const fake = (xlm, n, fn) => async (url) => ({
+    ok: true,
+    json: async () => (url.includes("/operations")
+      ? { _embedded: { records: Array.from({ length: n }, () => ({ type: "invoke_host_function", function: fn, created_at: now })) } }
+      : { balances: [{ asset_type: "native", balance: String(xlm) }] }),
+  });
+  const env = { PYRE_SPONSOR_FLOOR_XLM: "50", PYRE_MAX_ACCOUNTS_PER_HOUR: "3", PYRE_MAX_CONTRIBUTIONS_PER_HOUR: "4" };
+  const G = Keypair.random().publicKey();
+  await assert.doesNotReject(checkSponsor(cfg, G, "account", env, fake(100, 2, "CreateContractV2")));
+  await assert.rejects(checkSponsor(cfg, G, "account", env, fake(49.9, 0, "")), (e) => e.status === 503);
+  await assert.rejects(checkSponsor(cfg, G, "account", env, fake(100, 3, "CreateContractV2")), (e) => e.status === 429 && /passkeys/.test(e.message));
+  await assert.doesNotReject(checkSponsor(cfg, G, "invoke", env, fake(100, 3, "InvokeContract")));
+  await assert.rejects(checkSponsor(cfg, G, "invoke", env, fake(100, 4, "InvokeContract")), (e) => e.status === 429 && /contributions/.test(e.message));
+  await assert.rejects(checkSponsor(cfg, G, "invoke", env, async () => ({ ok: false, status: 500 })), (e) => e.status === 503);
 });
 
 test("the relay accepts only an entry for exactly this contribution", () => {
@@ -182,6 +238,17 @@ test("the API answers config without secrets and refuses bad input before touchi
   assert.equal((await call("POST", "/api/prepare", { ...a, prevHash: "xyz" })).status, 400);
   assert.equal((await call("POST", "/api/prepare", { ...a, cid: "QmNotRaw" })).status, 400);
   assert.equal((await call("POST", "/api/submit", { ...a, entry: "AAAA", signature: {} })).status, 400);
+  // The cid must be the content address of newHash, so a file can't be named for another key.
+  const other = cidRaw(new Uint8Array([7, 7, 7]));
+  const r = await call("POST", "/api/prepare", { ...a, cid: other });
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /content address/);
+  // Upload tokens: only the client-token handshake, only for a key's own address.
+  assert.equal((await call("POST", "/api/blob", { type: "blob.upload-completed", payload: {} })).status, 400);
+  const tok = await call("POST", "/api/blob", { type: "blob.generate-client-token", payload: { pathname: "zkeys/evil.html", clientPayload: "{}", multipart: false } });
+  assert.equal(tok.status, 400);
+  assert.match((await tok.json()).error, /zkeys/);
+
   const notJson = await handle(new Request("http://x/api/prepare", { method: "POST", body: "{" }), e);
   assert.equal(notJson.status, 400);
 });

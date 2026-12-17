@@ -9,10 +9,14 @@ import {
   rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
-import { cidFromSha256, toHex } from "../src/cid.js";
+import { reader } from "../src/chain.js";
+import { cidFromSha256, fromHex, toHex } from "../src/cid.js";
 import { EntryError, assertContributeEntry as checkEntry, contributeArgs, signaturePayload, signatureScVal } from "../src/entry.js";
+import { stampOk } from "../src/stamp.js";
+import { HttpError } from "./errors.js";
+import { checkRecentContributor, checkSponsor } from "./limits.js";
 
-export { signaturePayload };
+export { HttpError, signaturePayload };
 
 const sha256 = (b) => new Uint8Array(createHash("sha256").update(b).digest());
 export const sha256Hex = (b) => toHex(sha256(b));
@@ -22,12 +26,11 @@ const NETWORKS = {
   testnet: { passphrase: "Test SDF Network ; September 2015", rpc: "https://soroban-testnet.stellar.org", explorer: "https://stellar.expert/explorer/testnet" },
   mainnet: { passphrase: "Public Global Stellar Network ; September 2015", rpc: "https://mainnet.sorobanrpc.com", explorer: "https://stellar.expert/explorer/public" },
 };
-export const MAX_KEY_BYTES = 4 * 1024 * 1024; // Vercel function body limit is 4.5 MB
+// Key files go straight from the browser to storage (see uploadRules), so their
+// size is bounded by this, not by the function body limit.
+export const MAX_KEY_BYTES = 512 * 1024 * 1024;
 const SIG_LEDGERS = 60; // a passkey signature is valid for about 5 minutes
-
-export class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
+const UPLOAD_TOKEN_MS = 10 * 60 * 1000;
 
 export function config(env = process.env) {
   const network = env.PYRE_NETWORK || "testnet";
@@ -105,13 +108,15 @@ async function contractExists(server, address) {
 
 /** Deploy (once) the passkey account for this credential. Idempotent. */
 export async function createAccount(c, body, env = process.env) {
-  const { publicKey, credentialId } = body ?? {};
+  const { publicKey, credentialId, stamp } = body ?? {};
   if (!isHex(publicKey, 130) || !publicKey.startsWith("04")) throw new HttpError(400, "publicKey must be an uncompressed P-256 point (65 bytes hex, 04...)");
   if (typeof credentialId !== "string" || !/^[A-Za-z0-9_-]{16,1400}$/.test(credentialId)) throw new HttpError(400, "credentialId must be base64url");
   const kp = sponsorKey(env);
   const server = new rpc.Server(c.rpc);
   const { salt, address } = accountAddress(c, kp.publicKey(), credentialId);
   if (await contractExists(server, address)) return { address, created: false };
+  if (!stampOk(publicKey, credentialId, stamp)) throw new HttpError(400, "missing or wrong proof-of-work stamp for this passkey");
+  await checkSponsor(c, kp.publicKey(), "account", env);
   const r = await send(server, c, kp, (b) => b.addOperation(Operation.createCustomContract({
     address: new Address(kp.publicKey()), wasmHash: Buffer.from(c.accountWasm, "hex"), salt,
     constructorArgs: [nativeToScVal(Buffer.from(publicKey, "hex"))],
@@ -119,14 +124,27 @@ export async function createAccount(c, body, env = process.env) {
   return { address, created: true, tx: r.hash };
 }
 
-/** Store a key file under its content address. Only real .zkey files. */
-export async function storeKey(c, bytes, put) {
-  if (!bytes?.length) throw new HttpError(400, "empty body");
-  if (bytes.length > MAX_KEY_BYTES) throw new HttpError(413, `key files above ${MAX_KEY_BYTES} bytes need the direct-upload path`);
-  if (Buffer.from(bytes.subarray(0, 4)).toString() !== "zkey") throw new HttpError(400, "not a .zkey file");
-  const cid = cidRaw(bytes);
-  const url = await put(`zkeys/${cid}.zkey`, bytes);
-  return { cid, sha256: sha256Hex(bytes), bytes: bytes.length, url };
+/**
+ * What a browser may upload directly to storage: one key file, at the path
+ * named by its content address, never overwriting an existing file, within
+ * MAX_KEY_BYTES. The bytes are not seen here; `prepare` downloads the stored
+ * file and checks it hashes to the contribution's new key before anything is
+ * signed or paid for, so a file that does not match its name is never used.
+ */
+export function uploadRules(pathname, clientPayload, now = Date.now()) {
+  const m = /^zkeys\/(bafkrei[a-z2-7]{52})\.zkey$/.exec(pathname ?? "");
+  if (!m) throw new HttpError(400, "uploads go to zkeys/<cid>.zkey only");
+  let p;
+  try { p = JSON.parse(clientPayload ?? ""); } catch { throw new HttpError(400, "upload payload must be JSON"); }
+  if (!isHex(p?.sha256, 64) || cidFromSha256(fromHex(p.sha256)) !== m[1]) throw new HttpError(400, "the path is not the content address of this key's hash");
+  if (!Number.isSafeInteger(p.bytes) || p.bytes < 4 || p.bytes > MAX_KEY_BYTES) throw new HttpError(413, `key files must be at most ${MAX_KEY_BYTES} bytes`);
+  return {
+    allowedContentTypes: ["application/octet-stream"],
+    maximumSizeInBytes: p.bytes,
+    addRandomSuffix: false,
+    allowOverwrite: false,
+    validUntil: now + UPLOAD_TOKEN_MS,
+  };
 }
 
 function contributeOp(c, a) {
@@ -138,6 +156,7 @@ function checkArgs(c, a) {
   if (!StrKey.isValidContract(a?.account ?? "")) throw new HttpError(400, "account must be a C... contract address");
   if (!isHex(a.prevHash, 64) || !isHex(a.newHash, 64)) throw new HttpError(400, "hashes must be 32 bytes hex");
   if (!CID_RE.test(a.cid ?? "")) throw new HttpError(400, "cid must be a raw sha2-256 CIDv1");
+  if (cidFromSha256(fromHex(a.newHash)) !== a.cid) throw new HttpError(400, "cid is not the content address of newHash");
 }
 
 /** The one invocation the sponsor pays for: contribute on this ceremony, nothing else. */
@@ -159,9 +178,16 @@ async function fetchKey(c, cid) {
 /** Build the contribution, simulate it, and hand back the auth entry to sign. */
 export async function prepare(c, body, env = process.env) {
   checkArgs(c, body);
-  const file = await fetchKey(c, body.cid);
-  if (sha256Hex(file) !== body.newHash) throw new HttpError(400, "stored file does not hash to newHash");
   const kp = sponsorKey(env);
+  const chain = reader(c);
+  const cer = await chain.ceremony(c.ceremonyId);
+  await Promise.all([
+    checkSponsor(c, kp.publicKey(), "invoke", env),
+    checkRecentContributor(chain, c.ceremonyId, Number(cer.count), body.account),
+  ]);
+  const file = await fetchKey(c, body.cid);
+  if (Buffer.from(file.subarray(0, 4)).toString() !== "zkey") throw new HttpError(400, "the stored file is not a .zkey");
+  if (sha256Hex(file) !== body.newHash) throw new HttpError(400, "stored file does not hash to newHash");
   const server = new rpc.Server(c.rpc);
   const src = await server.getAccount(kp.publicKey());
   const tx = new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: c.passphrase })
@@ -188,6 +214,7 @@ export async function submit(c, body, env = process.env) {
     throw new HttpError(400, e.message);
   }
   const kp = sponsorKey(env);
+  await checkSponsor(c, kp.publicKey(), "invoke", env);
   const server = new rpc.Server(c.rpc);
   const op = contributeOp(c, body);
   const r = await send(server, c, kp, (b) => b.addOperation(Operation.invokeHostFunction({
