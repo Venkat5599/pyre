@@ -1,7 +1,7 @@
 // HTTP layer over core.js, as Web Request -> Response handlers. The Vercel
 // functions in api/ and the local server in dev.js both use these.
-import { put } from "@vercel/blob";
-import { HttpError, config, createAccount, prepare, publicConfig, storeKey, submit } from "./core.js";
+import { handleUpload } from "@vercel/blob/client";
+import { HttpError, config, createAccount, prepare, publicConfig, submit, uploadRules } from "./core.js";
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json", "cache-control": "no-store" },
@@ -11,21 +11,27 @@ async function readJson(request) {
   try { return await request.json(); } catch { throw new HttpError(400, "body must be JSON"); }
 }
 
-function blobPut(env) {
-  return async (path, bytes) => (await put(path, Buffer.from(bytes), {
-    access: "public", addRandomSuffix: false, allowOverwrite: true,
-    contentType: "application/octet-stream", token: env.BLOB_READ_WRITE_TOKEN,
-  })).url;
+/** Client-upload handshake: issues a token for one key file (rules in core.uploadRules). */
+async function blobToken(request, env) {
+  const body = await readJson(request);
+  if (body?.type !== "blob.generate-client-token") throw new HttpError(400, "only token requests are handled here");
+  // Checked before handleUpload touches storage; checked again inside it.
+  uploadRules(body.payload?.pathname, body.payload?.clientPayload);
+  try {
+    return await handleUpload({
+      body, request, token: env.BLOB_READ_WRITE_TOKEN,
+      onBeforeGenerateToken: async (pathname, clientPayload) => uploadRules(pathname, clientPayload),
+    });
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, e.message);
+  }
 }
 
 const ROUTES = {
   "GET /api/config": async (_r, c) => publicConfig(c),
   "POST /api/account": async (r, c, env) => createAccount(c, await readJson(r), env),
-  "POST /api/upload": async (r, c, env, opts) => {
-    const len = Number(r.headers.get("content-length") ?? 0);
-    if (len > 4.5 * 1024 * 1024) throw new HttpError(413, "key file too large for this upload path");
-    return storeKey(c, new Uint8Array(await r.arrayBuffer()), opts.put ?? blobPut(env));
-  },
+  "POST /api/blob": async (r, _c, env) => blobToken(r, env),
   "POST /api/prepare": async (r, c, env) => prepare(c, await readJson(r), env),
   "POST /api/submit": async (r, c, env) => submit(c, await readJson(r), env),
 };

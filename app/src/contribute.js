@@ -3,14 +3,13 @@
 // before building on it, and the auth entry the relay returns must authorize
 // exactly this contribution before the passkey is asked to sign.
 import { xdr } from "@stellar/stellar-sdk";
+import { upload } from "@vercel/blob/client";
 import { keyId } from "./cid.js";
 import { assertContributeEntry, signaturePayload } from "./entry.js";
 import { signPayload } from "./passkey.js";
 
-async function api(path, body, raw) {
-  const r = await fetch(path, raw
-    ? { method: "POST", headers: { "content-type": "application/octet-stream" }, body }
-    : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `${path} failed (${r.status})`);
   return j;
@@ -45,6 +44,33 @@ function runWorker(msg, onStage) {
 }
 
 /**
+ * Upload straight to storage under the key's content address, with a token the
+ * relay issues for exactly that path and size. Then read it back: the stored
+ * bytes must hash to the key made here (the relay checks this again).
+ */
+async function storeKey(cfg, bytes, id) {
+  const path = `zkeys/${id.cid}.zkey`;
+  try {
+    await upload(path, new Blob([bytes], { type: "application/octet-stream" }), {
+      access: "public", handleUploadUrl: "/api/blob", contentType: "application/octet-stream",
+      clientPayload: JSON.stringify({ sha256: id.sha256, bytes: bytes.length }),
+      multipart: bytes.length > 8 * 1024 * 1024,
+    });
+  } catch (e) {
+    // allowOverwrite is off: a file already at this address is fine only if it is this key.
+    if (!/already exists/i.test(e?.message ?? "")) throw new Error(`upload failed: ${e?.message ?? e}`);
+  }
+  const back = await keyId(await bytesNoCache(keyUrl(cfg, id.cid)));
+  if (back.sha256 !== id.sha256) throw new Error("the stored file differs from the one made here");
+}
+
+const bytesNoCache = async (url) => {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`could not read back the stored key (${r.status})`);
+  return new Uint8Array(await r.arrayBuffer());
+};
+
+/**
  * @param me {credentialId, address} the contributor's passkey and account
  * @param onStage (stage, detail) progress callback
  */
@@ -63,8 +89,7 @@ export async function contribute(cfg, chain, me, { typed, name }, onStage) {
   const nextId = await keyId(next);
 
   onStage("upload");
-  const up = await api("/api/upload", next, true);
-  if (up.cid !== nextId.cid || up.sha256 !== nextId.sha256) throw new Error("the stored file differs from the one made here");
+  await storeKey(cfg, next, nextId);
 
   onStage("prepare");
   const a = { account: me.address, prevHash: prevId.sha256, newHash: nextId.sha256, cid: nextId.cid };
