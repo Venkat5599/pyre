@@ -44,6 +44,7 @@ export function reader(cfg) {
     },
     lookup: (vkHash) => call(cfg.registry, "lookup", b32(vkHash)),
     attesters: (vkHash) => call(cfg.registry, "attesters", b32(vkHash), u32(0)),
+    lastId: () => call(cfg.ceremony, "last_id"),
     latestLedger: async () => (await server.getLatestLedger()).sequence,
     /** Contract instance storage plus the WASM it runs, for the checker. */
     async instance(contractId) {

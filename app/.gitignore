@@ -4,3 +4,4 @@ dist/
 .vercel/
 public/snarkjs.min.js
 public/ceremony/stage1.ptau
+.hallmark/

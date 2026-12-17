@@ -31,7 +31,9 @@ createServer(async (req, res) => {
   let p = normalize(url.pathname).replace(/^(\.\.[/\\])+/, "");
   if (p.endsWith("/")) p += "index.html";
   if (!extname(p)) p += ".html";
-  const f = join("dist", p);
+  let f = join("dist", p);
+  // Pages are hash routes in one app; /check is an old address of the checker.
+  if (!existsSync(f) && !extname(url.pathname)) f = join("dist", "index.html");
   if (!existsSync(f)) { res.writeHead(404); res.end("not found"); return; }
   res.writeHead(200, { "content-type": TYPES[extname(f)] ?? "application/octet-stream" });
   res.end(readFileSync(f));

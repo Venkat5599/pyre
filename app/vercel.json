@@ -1,6 +1,7 @@
 {
   "framework": "vite",
   "cleanUrls": true,
+  "rewrites": [{ "source": "/check", "destination": "/" }],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },
