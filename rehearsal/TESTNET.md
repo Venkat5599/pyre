@@ -57,10 +57,15 @@ Every contribution ran with a recorder wrapping `fetch`, `XMLHttpRequest`, `send
 
 Ceremony 4 is open on the deployed app (minimum 3 contributions, beacon delay 720 ledgers). Two contributions so far went through the deployed Vercel functions: [`1dbfc165…`](https://stellar.expert/explorer/testnet/tx/1dbfc1650fea572f641df3499587073ae2c4b9f61f697d0f06be72fd87f84153), [`a9035293…`](https://stellar.expert/explorer/testnet/tx/a9035293c45e48e07a8d770cd645b029ded0b055fd487fbe700f6ddfcf87165e).
 
+## Since run 2
+
+- **Ceremony 4 sealed.** Beacon ledger 6,297,690 (hash `6aed67bbc4ad…`); final key `e28f780f4976…`; vk_hash `74d5f68e0167f2b236685d5524883340c965bf409456dc3d910df53bd1b7f85e`; attested by alice and bob (bob: [`e33b63ba…`](https://stellar.expert/explorer/testnet/tx/e33b63ba19a5c04c871dcb105c318c60a3b8be1a0de9f0f0df871486a6f3e65e)). `seal-when-ready.sh` waited for the ledger and ran finalize, register and both attestations unattended; each step re-checked all 6 key files and `zkey verify` first.
+- **Real devices.** Every passkey in ceremony 1 was a Chrome virtual authenticator. Ceremony 4 has two from physical devices: a phone (step 4, account `CCLMX2…MMOQI`, ledger 6,296,385) and a laptop (step 6, account `CBM3LC…LJ2VQ`, ledger 6,296,920). The laptop's first attempt stopped at signing with no trace, which is why the page now checks a signature before sending it and the relay logs refusals.
+- **Independent machines.** Done: ceremonies 1 and 4 are reproduced byte for byte by `rehearsal/reproduce.mjs` on a fresh GitHub runner (Linux x64) on every push and daily, as well as on the Mac that made them.
+- **Storage.** Done: every key file the contract names is in the Vercel Blob store and in the GitHub release `zkeys`, both named by content address; CI fails if the mirror misses one.
+
 ## Not covered yet
 
-- **Real devices.** Every passkey in ceremony 1 was a Chrome virtual authenticator. Ceremony 4 has two from physical devices: a phone (step 4, account `CCLMX2…MMOQI`, ledger 6,296,385) and a laptop (step 6, account `CBM3LC…LJ2VQ`, ledger 6,296,920). The laptop's first attempt stopped at signing with no trace, which is why the page now checks a signature before sending it and the relay logs refusals.
-- **Independent machines.** The three final-key reproductions ran on one Mac. The mainnet prerequisite asks for two separate machines.
-- **Storage.** Key files live in one Vercel Blob store, named by content address. Pinning on two independent providers is a mainnet prerequisite.
+- **Mainnet.** `rehearsal/deploy.py --network mainnet --plan` passes every check except funding. Nothing is deployed on mainnet.
 - **Relay limits** (added after this run): a balance floor, hourly caps, no repeat contributor within a ceremony's last 10 steps, and proof of work per new passkey. The caps are global, so a flood of new passkeys can use up an hour's budget for everyone; that is the trade for needing no database.
 - **Key size** (added after this run): uploads now go from the browser straight to storage, up to 512 MB, so larger circuits fit. This run still used the 1-constraint circuit.
