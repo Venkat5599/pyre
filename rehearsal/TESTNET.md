@@ -59,8 +59,8 @@ Ceremony 4 is open on the deployed app (minimum 3 contributions, beacon delay 72
 
 ## Not covered yet
 
-- **Real devices.** Every passkey here was a Chrome virtual authenticator. A contribution from a real phone and a real laptop is the next check.
+- **Real devices.** Every passkey in ceremony 1 was a Chrome virtual authenticator. Ceremony 4 step 4 (account `CCLMX2…MMOQI`, ledger 6,296,385) came from a physical device; a second device type is still to come.
 - **Independent machines.** The three final-key reproductions ran on one Mac. The mainnet prerequisite asks for two separate machines.
 - **Storage.** Key files live in one Vercel Blob store, named by content address. Pinning on two independent providers is a mainnet prerequisite.
-- **Relay limits.** The sponsor deploys an account for any passkey that asks and pays for any valid contribution. Fine on testnet; mainnet needs rate limits.
-- **Key size.** Uploads go through a function with a 4 MB body limit, so this run used the 1-constraint circuit. Larger keys need direct-to-storage uploads.
+- **Relay limits** (added after this run): a balance floor, hourly caps, no repeat contributor within a ceremony's last 10 steps, and proof of work per new passkey. The caps are global, so a flood of new passkeys can use up an hour's budget for everyone; that is the trade for needing no database.
+- **Key size** (added after this run): uploads now go from the browser straight to storage, up to 512 MB, so larger circuits fit. This run still used the 1-constraint circuit.

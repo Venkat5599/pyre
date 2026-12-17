@@ -10,6 +10,7 @@
 ### Private apps on Stellar get their master key from many people at once, so no single laptop can ever fake a proof.
 
 [![Status](https://img.shields.io/badge/status-full%20flow%20on%20testnet-f59e0b)](#live-status)
+[![tests](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml/badge.svg?branch=build%2Fceremony)](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml)
 [![App](https://img.shields.io/badge/app-pyre--ceremony.vercel.app-2e0404)](https://pyre-ceremony.vercel.app)
 [![Network](https://img.shields.io/badge/Stellar-Soroban-000000)](https://developers.stellar.org)
 [![Proofs](https://img.shields.io/badge/Groth16-BN254%20·%20BLS12--381-7C3AED)](docs/PITCH.md)
@@ -50,10 +51,13 @@ PYRE        ->  everyone who joins must collude to fake one proof
 | **Forgery demonstration on Stellar's own BN254 pairing check: the maker of a one-person key forges a proof of a false statement; a key with no phase 2 is forgeable by anyone; one honest contribution stops both** | Done: 4 of 4 tests pass | [`experiments/forgery-demo/`](experiments/forgery-demo/) |
 | Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork`, `finalize` with on-chain key checks | Done on testnet | [`contracts/ceremony/`](contracts/ceremony/) |
 | Passkey account (`pyre-account`): WebAuthn P-256 checked in `__check_auth` | Done on testnet: a contribution signed through Soroban's real auth path in tests (no mocks), and 8 on testnet from browser passkeys | [`contracts/account/`](contracts/account/) |
-| Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1, live ceremony open | https://pyre-ceremony.vercel.app, [`app/`](app/) |
+| Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1; ceremony 4 open with 5, one of them from a physical device | https://pyre-ceremony.vercel.app, [`app/`](app/) |
+| Console: overview, ceremonies, registry, checker | Done; every figure read from Stellar as you look | https://pyre-ceremony.vercel.app |
+| Relay limits | Done: sponsor balance floor, hourly caps read from the sponsor's own Horizon history, no repeat contributor in a ceremony's last 10 steps, proof of work before a new passkey account | [`app/server/limits.js`](app/server/limits.js) |
+| Large keys | Done: key files go from the browser straight to storage under their content address, up to 512 MB; a 6 MB file checked against live storage | [`app/server/core.js`](app/server/core.js) `uploadRules` |
 | Registry, attestations, checker | Done on testnet: ceremony 1 finalized, registered, 2 attestations; checker reads deployed verifiers | https://pyre-ceremony.vercel.app/check, [`contracts/registry/`](contracts/registry/) |
 | Forgery demonstration on testnet | Done: forged proof accepted by a verifier holding a no-phase-2 key, refused by one holding the sealed key; a registry-gated verifier refuses the unsealed key | [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md) |
-| Tests | 51 contract tests, 11 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`) | [`contracts/`](contracts/), [`app/test/`](app/test/) |
+| Tests | 51 contract tests, 14 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`); all run in CI on every push | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
 | Mainnet deploy + Pyre's first public ceremony | Not yet: real-device contributions, reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
 
 ## The 20-second pitch

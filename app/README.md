@@ -11,11 +11,11 @@ The old addresses `/check?q=…` and `/?c=<id>` still work.
 
 1. The page reads the ceremony from the chain, downloads the current key, and checks its SHA-256 against the on-chain head, and the circuit and stage-one files against the hashes recorded at `open`.
 2. A dedicated worker (`public/contribute-worker.js`) runs `snarkjs zkey verify` on the current key, creates 64 random bytes, mixes them (plus anything the person typed) into a new key, and closes. The randomness never leaves the worker.
-3. The new key is stored under its content address (`/api/upload`, Vercel Blob).
+3. The new key goes straight from the browser to storage under its content address, with a token `/api/blob` issues for exactly that path and size, and is read back to check its hash.
 4. `/api/prepare` builds the `contribute` call with the person's passkey account as contributor and returns the auth entry. The page checks that the entry authorizes exactly this contribution (`src/entry.js`) before the passkey signs its payload.
 5. `/api/submit` attaches the WebAuthn signature and sends the transaction, paid by the sponsor. The account contract checks the signature on chain.
 
-The first contribution from a passkey also calls `/api/account`, which deploys that passkey's `pyre-account` contract.
+The first contribution from a passkey also calls `/api/account`, which deploys that passkey's `pyre-account` contract once the browser shows a proof-of-work stamp for it (`src/stamp.js`).
 
 ## Run it
 
@@ -37,6 +37,8 @@ Environment (Vercel project settings, or `.env.local` for `server/dev.js`):
 | `PYRE_K0_CID` | content address of the ceremony's first key |
 | `PYRE_SPONSOR_SECRET` | the fee sponsor's secret key; server only |
 | `PYRE_VERIFIERS` | optional JSON list of `{label, id}` examples for the checker |
+| `PYRE_SPONSOR_FLOOR_XLM` | stop paying below this balance (default 50) |
+| `PYRE_MAX_ACCOUNTS_PER_HOUR`, `PYRE_MAX_CONTRIBUTIONS_PER_HOUR` | hourly caps (defaults 60 and 120) |
 
 `scripts/put-key.mjs <file>` stores a file under its content address.
 
@@ -48,5 +50,5 @@ React, Tailwind CSS, recharts and zustand; UI components from the shadcnstore da
 
 ## Limits
 
-- Uploads go through a function with a 4 MB body limit; larger keys need direct-to-storage uploads.
-- The sponsor deploys an account for any passkey and pays for any valid contribution. Mainnet needs rate limits.
+- The relay's limits (`server/limits.js`) are global hourly caps read from Stellar, so a flood of new passkeys can exhaust an hour's budget for everyone. A per-person limit would need accounts or a database.
+- Key files live in one Vercel Blob store. Pinning on two independent providers is still to do.
