@@ -6,7 +6,7 @@ import { xdr } from "@stellar/stellar-sdk";
 import { upload } from "@vercel/blob/client";
 import { keyId } from "./cid.js";
 import { assertContributeEntry, signaturePayload } from "./entry.js";
-import { signPayload } from "./passkey.js";
+import { checkAssertion, signPayload } from "./passkey.js";
 
 async function api(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -100,6 +100,7 @@ export async function contribute(cfg, chain, me, { typed, name }, onStage) {
 
   onStage("sign");
   const signature = await signPayload(me.credentialId, payload);
+  await checkAssertion(me.publicKey, payload, signature);
 
   onStage("submit");
   const r = await api("/api/submit", { ...a, entry: entryXdr, signature });

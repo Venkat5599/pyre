@@ -8,7 +8,7 @@ import { countRecent, checkSponsor, limits } from "../server/limits.js";
 import { makeStamp, stampOk } from "../src/stamp.js";
 import { handle } from "../server/routes.js";
 import { signaturePayload, signatureScVal, contributeArgs } from "../src/entry.js";
-import { derToLowS } from "../src/passkey.js";
+import { checkAssertion, derToLowS } from "../src/passkey.js";
 import { encodeSnarkjs, findKeys, parts, interfaceOf } from "../src/vk.js";
 
 const R = new URL("../../rehearsal/", import.meta.url);
@@ -152,6 +152,20 @@ test("the signature struct is a sorted map with the contract's field names", () 
   assert.throws(() => signatureScVal({ authenticatorData: "aa", clientDataJSON: "bb", signature: "cc" }), /64 bytes/);
   assert.throws(() => signatureScVal({ authenticatorData: "zz", clientDataJSON: "bb", signature: "cc".repeat(64) }), /hex/);
   assert.throws(() => signatureScVal({ authenticatorData: "a", clientDataJSON: "bb", signature: "cc".repeat(64) }), /hex/);
+});
+
+test("the browser runs the account contract's signature checks on a real Chrome assertion", async () => {
+  const fx = JSON.parse(readFileSync(new URL("../../contracts/account/fixtures/webauthn.json", import.meta.url)));
+  const pk = fx.spki.slice(-130);
+  const payload = Uint8Array.from(Buffer.from(fx.challenge_hex, "hex"));
+  const sig = { authenticatorData: fx.authData, clientDataJSON: fx.cdj, signature: derToLowS(Buffer.from(fx.sig, "hex")) };
+  await assert.doesNotReject(checkAssertion(pk, payload, sig));
+  const flip = (h, i, x) => h.slice(0, 2 * i) + (parseInt(h.slice(2 * i, 2 * i + 2), 16) ^ x).toString(16).padStart(2, "0") + h.slice(2 * i + 2);
+  await assert.rejects(checkAssertion(pk, payload, { ...sig, authenticatorData: flip(fx.authData, 32, 0x04) }), /UV flag/);
+  await assert.rejects(checkAssertion(pk, payload, { ...sig, authenticatorData: flip(fx.authData, 32, 0x01) }), /UP flag/);
+  await assert.rejects(checkAssertion(pk, new Uint8Array(32), sig), /challenge/);
+  await assert.rejects(checkAssertion(pk, payload, { ...sig, authenticatorData: flip(fx.authData, 36, 0x01) }), /does not verify/);
+  await assert.rejects(checkAssertion("04" + "11".repeat(64), payload, sig), /./);
 });
 
 test("DER signatures become r|s with low S", () => {

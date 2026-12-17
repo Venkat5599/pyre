@@ -43,7 +43,11 @@ export async function handle(request, env = process.env, opts = {}) {
   try {
     return json(200, await route(request, config(env), env, opts));
   } catch (e) {
-    if (e instanceof HttpError) return json(e.status, { error: e.message });
+    if (e instanceof HttpError) {
+      // Refusals go to the function log (no secrets: messages are written for the browser).
+      console.warn(`${request.method} ${path} ${e.status}: ${e.message}`);
+      return json(e.status, { error: e.message });
+    }
     console.error(e);
     return json(500, { error: "internal error" });
   }

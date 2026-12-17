@@ -49,6 +49,31 @@ export function derToLowS(der) {
   return pad(r) + pad(s);
 }
 
+/**
+ * The account contract's checks, run here first (contracts/account __check_auth):
+ * flags UP and UV set, clientDataJSON has exactly one "type":"webauthn.get" and
+ * exactly one "challenge" equal to the payload, and the P-256 signature over
+ * authenticatorData || SHA-256(clientDataJSON) verifies against the account's
+ * key. A failure here names the cause instead of a generic on-chain refusal.
+ */
+export async function checkAssertion(publicKeyHex, payload, sig) {
+  const bytes = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+  const ad = bytes(sig.authenticatorData), cdj = bytes(sig.clientDataJSON);
+  if (ad.length < 37) throw new Error("the authenticator returned malformed authenticator data");
+  if (!(ad[32] & 0x01)) throw new Error("the authenticator did not report user presence (UP flag)");
+  if (!(ad[32] & 0x04)) throw new Error("the authenticator did not verify you (UV flag): it needs a PIN, fingerprint or face check. Set one up for this passkey's provider and try again");
+  const text = new TextDecoder().decode(cdj);
+  const count = (needle) => text.split(needle).length - 1;
+  if (count('"type":"webauthn.get"') !== 1) throw new Error(`unexpected clientDataJSON type: ${text.slice(0, 120)}`);
+  if (count(`"challenge":"${b64url(payload)}"`) !== 1) throw new Error(`clientDataJSON does not carry the transaction payload as its challenge: ${text.slice(0, 160)}`);
+  const key = await crypto.subtle.importKey("raw", bytes(publicKeyHex), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  const msg = new Uint8Array(ad.length + 32);
+  msg.set(ad);
+  msg.set(new Uint8Array(await crypto.subtle.digest("SHA-256", cdj)), ad.length);
+  const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, bytes(sig.signature), msg);
+  if (!ok) throw new Error("this passkey's signature does not verify against the key its account was created with. Was the passkey replaced, or synced from another provider?");
+}
+
 /** Sign `payload` (32 bytes) with the passkey `credentialId`. */
 export async function signPayload(credentialId, payload) {
   const a = await navigator.credentials.get({
