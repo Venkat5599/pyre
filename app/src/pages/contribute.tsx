@@ -6,6 +6,7 @@ import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBad
 import { Tally } from "@/pages/overview";
 import { contribute } from "../contribute.js";
 import { createPasskey, supported } from "../passkey.js";
+import { makeStamp } from "../stamp.js";
 import { ago, fmt, type Me, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -48,8 +49,10 @@ function Flow() {
     if (me) return me;
     setNote("Creating a passkey on this device");
     const pk = await createPasskey();
+    setNote("Doing a few seconds of work so new accounts cannot be spammed");
+    const stamp = await makeStamp(pk.publicKey, pk.credentialId);
     setNote("Setting up your Stellar account. Pyre pays for it");
-    const res = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(pk) });
+    const res = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...pk, stamp }) });
     const j = await res.json();
     if (!res.ok) throw new Error(j.error || "account setup failed");
     const m: Me = { ...pk, address: j.address, network: cfg!.network, ceremony: cfg!.ceremony };
@@ -62,6 +65,10 @@ function Flow() {
     const seen: string[] = [];
     let current = "";
     try {
+      // The relay refuses an account seen in the ceremony's last 10 steps; say so before doing the work.
+      if (me && r!.steps.slice(-10).some((x) => x.contributor === me.address)) {
+        throw new Error("This passkey contributed to this ceremony recently. Let others go first, or contribute from another device.");
+      }
       const acct = await ensureAccount();
       setNote("");
       const out = await contribute(cfg, chain, acct, { typed, name: "pyre web" }, (stage: string) => {
