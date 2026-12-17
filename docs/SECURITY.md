@@ -90,6 +90,18 @@ Pyre's contracts hold no funds and no user keys. Before they are deployed to mai
 6. Every file of the rehearsal is pinned on at least 2 independent storage providers.
 7. This threat model is re-read against the deployed code; any gap is fixed or written down before deployment, not after.
 
+Where each stands (testnet, 2026-12-17):
+
+| # | Status |
+| --- | --- |
+| 1 | Met: no admin, no upgrade entry point in any of the four contracts |
+| 2 | Met: 51 contract tests and 15 app tests pass in CI on every push; each of 55 deliberately broken checks is caught |
+| 3 | Met: ceremony 1 (5 contributions) closed, finalized, registered; ceremony 4 has 6, from a phone, a laptop and browsers |
+| 4 | Met for ceremony 1: final key reproduced byte for byte on the Mac that made it and on a fresh GitHub runner (Linux x64); `reproduce.yml` repeats it daily |
+| 5 | Met: forged proof accepted by the no-phase-2 verifier and refused by the sealed one, as testnet transactions |
+| 6 | Met: every key file the contract names is in the primary store and in the `zkeys` release, checked by CI |
+| 7 | Done for this build; repeat against the exact mainnet build before deploying |
+
 An independent security review of the contracts is planned after the sprint. Because the contracts custody nothing, a flaw can corrupt a Seal record but cannot move funds; the remedy is a new deployment and re-registration, which §7 covers.
 
 ## 7. Recovery procedures

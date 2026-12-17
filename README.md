@@ -41,6 +41,9 @@ PYRE        ->  everyone who joins must collude to fake one proof
 
 Newest first. Each line links to where it can be checked.
 
+- **2026-12-17 · A second machine reproduces every sealed key.** A fresh GitHub runner (Linux x64, AMD EPYC) rebuilt ceremony 1's final key `db205c39…` byte for byte from public data; it re-runs on every push and daily. [`rehearsal/reproduce.mjs`](rehearsal/reproduce.mjs), [`.github/workflows/reproduce.yml`](.github/workflows/reproduce.yml)
+- **2026-12-17 · Key files on a second host.** Every file the contract names (16 of 16) is also a [release asset](https://github.com/Venkat5599/pyre/releases/tag/zkeys), named by content address and kept in sync by CI; ceremony 1 was reproduced from the mirror alone with the primary store unreachable. [`rehearsal/mirror.mjs`](rehearsal/mirror.mjs)
+- **2026-12-17 · One deploy script for testnet and mainnet.** Mainnet needs `--plan` and then `--yes-spend`; the plan checks balances and records each WASM's SHA-256. Rehearsed end to end on testnet. [`rehearsal/deploy.py`](rehearsal/deploy.py)
 - **2026-12-17 · Ceremony 4 closed.** 6 contributions, two of them from physical devices (a phone, step 4, and a laptop, step 6, ledger 6,296,920); beacon ledger 6,297,690 committed in [`4de5b1d5…`](https://stellar.expert/explorer/testnet/tx/4de5b1d51d48a9c8abaa75784271600f700d63fd208e83554a947456e732079e). Finalize and attestations follow once that ledger closes.
 - **2026-12-17 · Audit any ceremony in your browser.** Each ceremony page re-runs the whole transcript from public data (14 checks for a sealed ceremony, about 4 s) and shows every value it compared. Ceremony 1 passes all of them; ceremony 2, which holds a corrupt key, fails at `zkey verify`. [`app/src/lib/audit.ts`](app/src/lib/audit.ts)
 - **2026-12-17 · Passkey signatures checked before they are sent.** The page runs the account contract's own checks (UP and UV flags, challenge, P-256 signature) with WebCrypto and names the failing one. [`app/src/passkey.js`](app/src/passkey.js) `checkAssertion`
@@ -71,8 +74,10 @@ Newest first. Each line links to where it can be checked.
 | Large keys | Done: key files go from the browser straight to storage under their content address, up to 512 MB; a 6 MB file checked against live storage | [`app/server/core.js`](app/server/core.js) `uploadRules` |
 | Registry, attestations, checker | Done on testnet: ceremony 1 finalized, registered, 2 attestations; checker reads deployed verifiers | https://pyre-ceremony.vercel.app/check, [`contracts/registry/`](contracts/registry/) |
 | Forgery demonstration on testnet | Done: forged proof accepted by a verifier holding a no-phase-2 key, refused by one holding the sealed key; a registry-gated verifier refuses the unsealed key | [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md) |
+| Second-machine reproduction | Done: ceremony 1's final key rebuilt byte for byte on a GitHub runner (Linux x64) and on the Mac it was made on; runs on every push and daily | [`.github/workflows/reproduce.yml`](.github/workflows/reproduce.yml) |
+| Second storage host | Done: 16 of 16 key files mirrored as release assets, synced by CI. Browsers still read the primary store (GitHub release downloads send no CORS header) | [release `zkeys`](https://github.com/Venkat5599/pyre/releases/tag/zkeys) |
 | Tests | 51 contract tests, 15 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`); all run in CI on every push | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
-| Mainnet deploy + Pyre's first public ceremony | Not yet: reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
+| Mainnet deploy + Pyre's first public ceremony | Ready to deploy: `deploy.py --network mainnet --plan` passes every check except funding (opener about 60 XLM, sponsor about 100). Nothing is on mainnet | [`rehearsal/deploy.py`](rehearsal/deploy.py), [`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites) |
 
 ## The 20-second pitch
 
