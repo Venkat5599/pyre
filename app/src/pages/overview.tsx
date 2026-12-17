@@ -3,21 +3,9 @@ import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, Stat, StatusBadge } from "@/components/pyre";
+import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, Stat, StatusBadge, Tally } from "@/components/pyre";
 import { ago, fmt, type Row, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
-
-/** One box per contribution the ceremony needs; filled boxes are recorded on Stellar. */
-export function Tally({ count, min }: { count: number; min: number }) {
-  const n = Math.max(min, count);
-  return (
-    <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${count} of at least ${min} contributions`}>
-      {Array.from({ length: n }, (_, k) => (
-        <span key={k} className={k < count ? "h-2.5 w-8 rounded-full bg-amber" : "h-2.5 w-8 rounded-full bg-secondary ring-1 ring-foreground/10 ring-inset"} />
-      ))}
-    </div>
-  );
-}
 
 function LiveCeremony({ r }: { r: Row }) {
   const ledger = usePyre((s) => s.ledger);

@@ -1,6 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBadge } from "@/components/pyre";
-import { Tally } from "@/pages/overview";
+import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBadge , Tally } from "@/components/pyre";
 import { ago, fmt, type Row, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 

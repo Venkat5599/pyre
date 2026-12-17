@@ -1,20 +1,22 @@
 import "./index.css";
-import { StrictMode, useEffect } from "react";
+import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { PageTitle, Shell } from "@/components/pyre";
+import { PageTitle, Reading, Shell } from "@/components/pyre";
 import { usePyre } from "@/lib/pyre";
 import { useRoute } from "@/lib/router";
-import Check from "@/pages/check";
-import { CeremonyDetail, CeremonyList } from "@/pages/ceremonies";
-import Contribute from "@/pages/contribute";
-import Overview from "@/pages/overview";
-import Registry from "@/pages/registry";
+// Each page loads on first visit; the shell and the chain reader are shared.
+const Overview = lazy(() => import("@/pages/overview"));
+const Contribute = lazy(() => import("@/pages/contribute"));
+const Registry = lazy(() => import("@/pages/registry"));
+const Check = lazy(() => import("@/pages/check"));
+const CeremonyList = lazy(() => import("@/pages/ceremonies").then((m) => ({ default: m.CeremonyList })));
+const CeremonyDetail = lazy(() => import("@/pages/ceremonies").then((m) => ({ default: m.CeremonyDetail })));
 
 const TITLES: Record<string, string> = {
   "/": "Overview", "/contribute": "Contribute", "/ceremonies": "Ceremonies", "/registry": "Registry", "/check": "Check a key",
 };
 
-function App() {
+function Page() {
   const { path, query } = useRoute();
   const init = usePyre((s) => s.init);
   useEffect(() => { void init(); }, [init]);
@@ -39,6 +41,15 @@ function App() {
         </Shell>
       );
   }
+}
+
+function App() {
+  const { path } = useRoute();
+  return (
+    <Suspense fallback={<Shell path={path} crumbs={[{ label: "Loading" }]}><Reading what="Loading" /></Shell>}>
+      <Page />
+    </Suspense>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

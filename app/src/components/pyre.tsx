@@ -218,3 +218,15 @@ export function Panel({ title, action, children, className, id }: { title?: Reac
 export function Reading({ what = "Reading from Stellar" }: { what?: string }) {
   return <p role="status" className="text-sm text-muted-foreground">{what}…</p>;
 }
+
+/** One box per contribution the ceremony needs; filled boxes are recorded on Stellar. */
+export function Tally({ count, min }: { count: number; min: number }) {
+  const n = Math.max(min, count);
+  return (
+    <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${count} of at least ${min} contributions`}>
+      {Array.from({ length: n }, (_, k) => (
+        <span key={k} className={k < count ? "h-2.5 w-8 rounded-full bg-amber" : "h-2.5 w-8 rounded-full bg-secondary ring-1 ring-foreground/10 ring-inset"} />
+      ))}
+    </div>
+  );
+}
