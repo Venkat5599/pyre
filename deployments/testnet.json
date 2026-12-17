@@ -20,5 +20,8 @@
  "verifiers": {
   "sealed": "CCJNOSBMNMK2FN3PYO27UJXKDA3PCRZ7AT7KCPRQLPB3R34IWR5UF4GR",
   "no_phase_2": "CCRC6FBNJMTHN3OWRRAXTUKDKKMSVQVIGRKRNPFVMJBTOI7PNZR67P73"
- }
+ },
+ "mirrors": [
+  "https://github.com/Venkat5599/pyre/releases/download/zkeys"
+ ]
 }

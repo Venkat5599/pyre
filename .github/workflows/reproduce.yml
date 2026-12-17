@@ -1,0 +1,58 @@
+name: reproduce
+
+# A second machine for every sealed key: a fresh GitHub runner downloads the
+# public files, re-runs the whole transcript and the beacon, and must arrive at
+# the final key recorded on Stellar byte for byte. Runs on every push to the
+# build branch, daily, and on demand. Also keeps the key file mirror in sync.
+
+on:
+  push:
+    branches: [build/ceremony, main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install (app for the chain reader, rehearsal for snarkjs)
+        run: |
+          npm ci --prefix app
+          npm ci --prefix rehearsal
+      - name: Reproduce every sealed key from public data
+        run: node rehearsal/reproduce.mjs --json reproduce.json
+      - name: Show the result
+        if: always()
+        run: cat reproduce.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reproduce
+          path: reproduce.json
+
+  mirror:
+    runs-on: ubuntu-latest
+    # Uploads to the "zkeys" release; only on the repository's own branches.
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix app
+      - name: Copy any key file named on chain that the mirror lacks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node rehearsal/mirror.mjs
+      - name: Every file named on chain is on the mirror
+        run: node rehearsal/mirror.mjs --check
