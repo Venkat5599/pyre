@@ -59,7 +59,7 @@ Ceremony 4 is open on the deployed app (minimum 3 contributions, beacon delay 72
 
 ## Not covered yet
 
-- **Real devices.** Every passkey in ceremony 1 was a Chrome virtual authenticator. Ceremony 4 step 4 (account `CCLMX2…MMOQI`, ledger 6,296,385) came from a physical device; a second device type is still to come.
+- **Real devices.** Every passkey in ceremony 1 was a Chrome virtual authenticator. Ceremony 4 has two from physical devices: a phone (step 4, account `CCLMX2…MMOQI`, ledger 6,296,385) and a laptop (step 6, account `CBM3LC…LJ2VQ`, ledger 6,296,920). The laptop's first attempt stopped at signing with no trace, which is why the page now checks a signature before sending it and the relay logs refusals.
 - **Independent machines.** The three final-key reproductions ran on one Mac. The mainnet prerequisite asks for two separate machines.
 - **Storage.** Key files live in one Vercel Blob store, named by content address. Pinning on two independent providers is a mainnet prerequisite.
 - **Relay limits** (added after this run): a balance floor, hourly caps, no repeat contributor within a ceremony's last 10 steps, and proof of work per new passkey. The caps are global, so a flood of new passkeys can use up an hour's budget for everyone; that is the trade for needing no database.

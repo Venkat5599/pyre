@@ -41,6 +41,7 @@ PYRE        ->  everyone who joins must collude to fake one proof
 
 Newest first. Each line links to where it can be checked.
 
+- **2026-12-17 · Ceremony 4 closed.** 6 contributions, two of them from physical devices (a phone, step 4, and a laptop, step 6, ledger 6,296,920); beacon ledger 6,297,690 committed in [`4de5b1d5…`](https://stellar.expert/explorer/testnet/tx/4de5b1d51d48a9c8abaa75784271600f700d63fd208e83554a947456e732079e). Finalize and attestations follow once that ledger closes.
 - **2026-12-17 · Audit any ceremony in your browser.** Each ceremony page re-runs the whole transcript from public data (14 checks for a sealed ceremony, about 4 s) and shows every value it compared. Ceremony 1 passes all of them; ceremony 2, which holds a corrupt key, fails at `zkey verify`. [`app/src/lib/audit.ts`](app/src/lib/audit.ts)
 - **2026-12-17 · Passkey signatures checked before they are sent.** The page runs the account contract's own checks (UP and UV flags, challenge, P-256 signature) with WebCrypto and names the failing one. [`app/src/passkey.js`](app/src/passkey.js) `checkAssertion`
 - **2026-12-17 · CI.** Contract tests, the 55-mutant check, app tests, type check and build on every push. [`.github/workflows/tests.yml`](.github/workflows/tests.yml)
@@ -63,7 +64,7 @@ Newest first. Each line links to where it can be checked.
 | **Forgery demonstration on Stellar's own BN254 pairing check: the maker of a one-person key forges a proof of a false statement; a key with no phase 2 is forgeable by anyone; one honest contribution stops both** | Done: 4 of 4 tests pass | [`experiments/forgery-demo/`](experiments/forgery-demo/) |
 | Ceremony contract (Soroban): `open`, `contribute`, `commit_beacon`, `fork`, `finalize` with on-chain key checks | Done on testnet | [`contracts/ceremony/`](contracts/ceremony/) |
 | Passkey account (`pyre-account`): WebAuthn P-256 checked in `__check_auth` | Done on testnet: a contribution signed through Soroban's real auth path in tests (no mocks), and 8 on testnet from browser passkeys | [`contracts/account/`](contracts/account/) |
-| Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1; ceremony 4 open with 5, one of them from a physical device | https://pyre-ceremony.vercel.app, [`app/`](app/) |
+| Browser contribution app: passkey, contribution in a worker, fee sponsor, content-addressed key files | Done on testnet: 5 contributions sealed in ceremony 1; ceremony 4 closed with 6, two of them from physical devices (phone and laptop) | https://pyre-ceremony.vercel.app, [`app/`](app/) |
 | Transcript audit in the browser | Done: hash chain, `zkey verify`, beacon, final key, verifying-key hash and registry record, re-derived from public data | any ceremony page, [`app/src/lib/audit.ts`](app/src/lib/audit.ts) |
 | Console: overview, ceremonies, registry, checker | Done; every figure read from Stellar as you look | https://pyre-ceremony.vercel.app |
 | Relay limits | Done: sponsor balance floor, hourly caps read from the sponsor's own Horizon history, no repeat contributor in a ceremony's last 10 steps, proof of work before a new passkey account | [`app/server/limits.js`](app/server/limits.js) |
@@ -71,7 +72,7 @@ Newest first. Each line links to where it can be checked.
 | Registry, attestations, checker | Done on testnet: ceremony 1 finalized, registered, 2 attestations; checker reads deployed verifiers | https://pyre-ceremony.vercel.app/check, [`contracts/registry/`](contracts/registry/) |
 | Forgery demonstration on testnet | Done: forged proof accepted by a verifier holding a no-phase-2 key, refused by one holding the sealed key; a registry-gated verifier refuses the unsealed key | [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md) |
 | Tests | 51 contract tests, 15 app tests; each of 55 checks broken on purpose is caught (`scripts/mutate-contracts.py`); all run in CI on every push | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
-| Mainnet deploy + Pyre's first public ceremony | Not yet: real-device contributions, reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
+| Mainnet deploy + Pyre's first public ceremony | Not yet: reproduction on a second machine and two-provider pinning are still open ([`docs/SECURITY.md`](docs/SECURITY.md#6-mainnet-prerequisites)) | — |
 
 ## The 20-second pitch
 
