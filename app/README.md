@@ -1,7 +1,11 @@
 # Pyre web app
 
-Contribute to a ceremony from a browser tab, and check any deployed Groth16 verifier.
-Live on testnet: https://pyre-ceremony.vercel.app and https://pyre-ceremony.vercel.app/check.
+A console over Pyre's contracts: an overview of every ceremony, contributing from a browser tab with a passkey,
+each ceremony's steps, the registry of sealed keys, and a checker for any deployed Groth16 verifier.
+Everything on it is read from Stellar as you look. Live on testnet: https://pyre-ceremony.vercel.app.
+
+Pages are hash routes: `#/` overview, `#/contribute`, `#/ceremonies` and `#/ceremonies/<id>`, `#/registry`, `#/check?q=<contract, key hash>`.
+The old addresses `/check?q=…` and `/?c=<id>` still work.
 
 ## How a contribution works
 
@@ -35,6 +39,12 @@ Environment (Vercel project settings, or `.env.local` for `server/dev.js`):
 | `PYRE_VERIFIERS` | optional JSON list of `{label, id}` examples for the checker |
 
 `scripts/put-key.mjs <file>` stores a file under its content address.
+
+## Built with
+
+React, Tailwind CSS, recharts and zustand; UI components from the shadcnstore dashboard template
+(`src/components/ui/`, MIT, licence in `src/components/ui/LICENSE-shadcnstore`) on Base UI; Geist and Geist Mono
+(SIL Open Font License); `@stellar/stellar-sdk`; snarkjs in the contribution worker.
 
 ## Limits
 
