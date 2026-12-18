@@ -16,24 +16,47 @@ export function contributeArgs(ceremonyId, a) {
   ];
 }
 
+/** Arguments of `open`, in the order the contract authorizes them (all of them, opener first). */
+export function openArgs(a) {
+  return [
+    new Address(a.account).toScVal(),
+    nativeToScVal(Buffer.from(a.circuitHash, "hex")),
+    nativeToScVal(Buffer.from(a.k0Hash, "hex")),
+    nativeToScVal(Buffer.from(a.ptauHash, "hex")),
+    xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Bn254")]),
+    nativeToScVal(a.minContributors, { type: "u32" }),
+    nativeToScVal(a.delay, { type: "u32" }),
+  ];
+}
+
 /**
- * `entry` must authorize exactly one call: `contribute` on `ceremonyContract`
- * with (ceremonyId, prevHash, newHash, cid), for `a.account`, nothing nested.
+ * `entry` must authorize exactly one call, `fnName` on `contract` with `want`
+ * arguments, for `account`, with nothing nested.
  */
-export function assertContributeEntry(ceremonyContract, ceremonyId, entry, a) {
+export function assertCallEntry(contract, fnName, want, entry, account) {
   const cred = entry.credentials();
   if (cred.switch().name !== "sorobanCredentialsAddress") throw new EntryError("expected address credentials");
-  if (Address.fromScAddress(cred.address().address()).toString() !== a.account) throw new EntryError("entry is for another account");
+  if (Address.fromScAddress(cred.address().address()).toString() !== account) throw new EntryError("entry is for another account");
   const inv = entry.rootInvocation();
   if (inv.subInvocations().length) throw new EntryError("entry has sub-invocations");
   const fn = inv.function();
   if (fn.switch().name !== "sorobanAuthorizedFunctionTypeContractFn") throw new EntryError("entry is not a contract call");
   const call = fn.contractFn();
-  if (Address.fromScAddress(call.contractAddress()).toString() !== ceremonyContract) throw new EntryError("entry is for another contract");
-  if (call.functionName().toString() !== "contribute") throw new EntryError("entry is not contribute");
+  if (Address.fromScAddress(call.contractAddress()).toString() !== contract) throw new EntryError("entry is for another contract");
+  if (call.functionName().toString() !== fnName) throw new EntryError(`entry is not ${fnName}`);
   const got = call.args().map((v) => v.toXDR("hex"));
-  const want = contributeArgs(ceremonyId, a).map((v) => v.toXDR("hex"));
-  if (got.length !== want.length || got.some((g, i) => g !== want[i])) throw new EntryError("entry arguments differ from the contribution");
+  const exp = want.map((v) => v.toXDR("hex"));
+  if (got.length !== exp.length || got.some((g, i) => g !== exp[i])) throw new EntryError(`entry arguments differ from the ${fnName} call`);
+}
+
+/** `contribute` on `ceremonyContract` with (ceremonyId, prevHash, newHash, cid), for `a.account`. */
+export function assertContributeEntry(ceremonyContract, ceremonyId, entry, a) {
+  assertCallEntry(ceremonyContract, "contribute", contributeArgs(ceremonyId, a), entry, a.account);
+}
+
+/** `open` on `ceremonyContract` with exactly the ceremony the user asked for, opened by `a.account`. */
+export function assertOpenEntry(ceremonyContract, entry, a) {
+  assertCallEntry(ceremonyContract, "open", openArgs(a), entry, a.account);
 }
 
 /** The 32 bytes the passkey signs: SHA-256 of the Soroban authorization preimage. */
