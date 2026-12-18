@@ -1,4 +1,4 @@
-import { ArrowUpRight, FlameKindling, Home, KeyRound, LayoutGrid, ListOrdered, ScrollText, ShieldCheck } from "lucide-react";
+import { CirclePlus, ArrowUpRight, FlameKindling, Home, KeyRound, LayoutGrid, ListOrdered, ScrollText, ShieldCheck } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -15,6 +15,7 @@ const LANDING = "https://pyre-gray.vercel.app";
 export const NAV: { path: string; title: string; icon: ComponentType<{ className?: string }> }[] = [
   { path: "/", title: "Overview", icon: LayoutGrid },
   { path: "/contribute", title: "Contribute", icon: FlameKindling },
+  { path: "/open", title: "Start a ceremony", icon: CirclePlus },
   { path: "/ceremonies", title: "Ceremonies", icon: ListOrdered },
   { path: "/registry", title: "Registry", icon: ShieldCheck },
   { path: "/check", title: "Check a key", icon: KeyRound },

@@ -9,6 +9,7 @@ const Overview = lazy(() => import("@/pages/overview"));
 const Contribute = lazy(() => import("@/pages/contribute"));
 const Registry = lazy(() => import("@/pages/registry"));
 const Check = lazy(() => import("@/pages/check"));
+const Open = lazy(() => import("@/pages/open"));
 const CeremonyList = lazy(() => import("@/pages/ceremonies").then((m) => ({ default: m.CeremonyList })));
 const CeremonyDetail = lazy(() => import("@/pages/ceremonies").then((m) => ({ default: m.CeremonyDetail })));
 
@@ -31,6 +32,7 @@ function Page() {
   switch (path) {
     case "/": return <Overview />;
     case "/contribute": return <Contribute />;
+    case "/open": return <Open />;
     case "/ceremonies": return <CeremonyList />;
     case "/registry": return <Registry />;
     case "/check": return <Check initial={query.get("q") ?? ""} />;
