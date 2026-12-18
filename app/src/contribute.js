@@ -24,8 +24,8 @@ const bytes = async (url) => {
 export const keyUrl = (cfg, cid) => `${cfg.blobBase}/zkeys/${cid}.zkey`;
 
 /** The file and on-chain hash of the ceremony's current head. */
-export async function headFile(cfg, chain, c) {
-  const cid = c.count === 0 ? cfg.k0Cid : (await chain.step(cfg.ceremonyId, c.count)).file_cid;
+export async function headFile(cfg, chain, c, id) {
+  const cid = c.count === 0 ? cfg.k0Cid : (await chain.step(id, c.count)).file_cid;
   return { cid, url: keyUrl(cfg, cid) };
 }
 
@@ -71,14 +71,15 @@ const bytesNoCache = async (url) => {
 };
 
 /**
+ * @param id the ceremony to contribute to (liveCeremony in lib/pyre.ts)
  * @param me {credentialId, address} the contributor's passkey and account
  * @param onStage (stage, detail) progress callback
  */
-export async function contribute(cfg, chain, me, { typed, name }, onStage) {
+export async function contribute(cfg, chain, id, me, { typed, name }, onStage) {
   onStage("download");
-  const c = await chain.ceremony(cfg.ceremonyId);
+  const c = await chain.ceremony(id);
   if (c.beacon_ledger !== 0) throw new Error("this ceremony is closed");
-  const head = await headFile(cfg, chain, c);
+  const head = await headFile(cfg, chain, c, id);
   const [prev, r1cs, ptau] = await Promise.all([bytes(head.url), bytes("/ceremony/circuit.r1cs"), bytes("/ceremony/stage1.ptau")]);
   const prevId = await keyId(prev);
   if (prevId.sha256 !== c.head) throw new Error("the downloaded key does not match the head recorded on Stellar");
@@ -92,10 +93,10 @@ export async function contribute(cfg, chain, me, { typed, name }, onStage) {
   await storeKey(cfg, next, nextId);
 
   onStage("prepare");
-  const a = { account: me.address, prevHash: prevId.sha256, newHash: nextId.sha256, cid: nextId.cid };
+  const a = { ceremonyId: id, account: me.address, prevHash: prevId.sha256, newHash: nextId.sha256, cid: nextId.cid };
   const { entry: entryXdr } = await api("/api/prepare", a);
   const entry = xdr.SorobanAuthorizationEntry.fromXDR(entryXdr, "base64");
-  assertContributeEntry(cfg.ceremony, cfg.ceremonyId, entry, a);
+  assertContributeEntry(cfg.ceremony, id, entry, a);
   const payload = signaturePayload(cfg.passphrase, entry);
 
   onStage("sign");
