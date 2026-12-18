@@ -45,7 +45,7 @@ for (let id = 1; id <= last; id++) {
 let release = await gh(`/repos/${REPO}/releases/tags/${TAG}`);
 if (!release && !check) {
   release = await gh(`/repos/${REPO}/releases`, { method: "POST", body: JSON.stringify({
-    tag_name: TAG, name: "Key file mirror", prerelease: true, target_commitish: "build/ceremony",
+    tag_name: TAG, name: "Key file mirror", prerelease: true, target_commitish: "main",
     body: "Every key file the Pyre ceremony contract names, as <content address>.zkey. A second host for the same bytes: check each file's SHA-256 against the hash recorded on Stellar. Kept in sync by rehearsal/mirror.mjs.",
   }) });
 }
