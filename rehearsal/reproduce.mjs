@@ -16,6 +16,8 @@ import { arch, cpus, platform, release } from "node:os";
 import * as snarkjs from "snarkjs";
 import { reader } from "../app/src/chain.js";
 import { encodeVk } from "./vk-encode.mjs";
+import { ptauByHash } from "../app/src/ptau.js";
+import { cidOf, circuitPath } from "../app/src/files.js";
 
 const NET = process.env.PYRE_NETWORK || "testnet";
 const D = JSON.parse(readFileSync(new URL(`../deployments/${NET}.json`, import.meta.url)));
@@ -32,10 +34,10 @@ const sha = (b) => createHash("sha256").update(b).digest("hex");
 const log = (...a) => console.error(...a);
 
 /** Key files: the primary store first, then each mirror; the hash decides, not the host. */
-const SOURCES = [D.blob_base + "/zkeys", ...(D.mirrors ?? [])];
-async function fetchFile(name, wantSha) {
+const SOURCES = { zkeys: [D.blob_base + "/zkeys", ...(D.mirrors ?? [])], circuits: [D.blob_base + "/circuits", ...(D.mirrors ?? [])] };
+async function fetchFile(name, wantSha, kind = "zkeys") {
   const errors = [];
-  for (const base of SOURCES) {
+  for (const base of SOURCES[kind]) {
     try {
       const r = await fetch(`${base}/${name}`);
       if (!r.ok) { errors.push(`${base}: ${r.status}`); continue; }
@@ -55,11 +57,15 @@ async function get(url) {
 async function reproduce(id, fin) {
   const t0 = Date.now();
   const c = await chain.ceremony(id);
-  const r1cs = await get(D.circuit_url), ptau = await get(D.ptau_url);
+  // Each ceremony's own circuit (stored under its hash) and its public stage one (known by hash).
+  const pt = ptauByHash(c.ptau_hash);
+  if (!pt) throw new Error("ptau_hash is not a public stage-one file Pyre knows");
+  const r1cs = (await fetchFile(circuitPath(cidOf(c.circuit_hash)).replace(/^circuits\//, ""), c.circuit_hash, "circuits")).bytes;
+  const ptau = await get(pt.url);
   if (sha(r1cs) !== c.circuit_hash) throw new Error("circuit file differs from circuit_hash");
   if (sha(ptau) !== c.ptau_hash) throw new Error("stage-one file differs from ptau_hash");
   let prev = await chain.hashAt(id, 0);
-  let head = (await fetchFile(`${D.k0.cid}.zkey`, prev)).bytes;
+  let head = (await fetchFile(`${cidOf(prev)}.zkey`, prev)).bytes;
   const sources = new Set();
   for (let i = 1; i <= c.count; i++) {
     const s = await chain.step(id, i);

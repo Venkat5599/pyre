@@ -1,5 +1,6 @@
-// Copy every key file the contract refers to onto a second, independent host:
-// assets of the GitHub release "zkeys", named <cid>.zkey like the primary store.
+// Copy every key file and circuit the contract refers to onto a second,
+// independent host: assets of the GitHub release "zkeys", named <cid>.zkey and
+// <cid>.r1cs like the primary store.
 // Each file is re-hashed before upload and after download, so neither host is
 // trusted: the name is the hash.
 //
@@ -30,13 +31,17 @@ const gh = async (path, opts = {}) => {
 };
 
 // Every file the chain names, with the hash it must have.
-const want = new Map();
-const add = (cid, hash) => { if (cidFromSha256(fromHex(hash)) !== cid) throw new Error(`${cid} is not the address of ${hash}`); want.set(cid, hash); };
+const want = new Map(); // asset name -> { path in the primary store, sha256 }
+const add = (cid, hash, ext = "zkey") => {
+  if (cidFromSha256(fromHex(hash)) !== cid) throw new Error(`${cid} is not the address of ${hash}`);
+  want.set(`${cid}.${ext}`, { path: ext === "zkey" ? `zkeys/${cid}.zkey` : `circuits/${cid}.r1cs`, hash });
+};
 const last = Number(await chain.lastId());
 for (let id = 1; id <= last; id++) {
   const c = await chain.ceremony(id);
   const h0 = await chain.hashAt(id, 0);
-  if (cidFromSha256(fromHex(h0)) === D.k0.cid) add(D.k0.cid, h0);
+  add(cidFromSha256(fromHex(h0)), h0);
+  add(cidFromSha256(fromHex(c.circuit_hash)), c.circuit_hash, "r1cs");
   for (let i = c.base + 1; i <= c.count; i++) { const s = await chain.step(id, i); add(s.file_cid, s.new_hash); }
   const fin = await chain.finalOf(id);
   if (fin) add(fin.final_cid, fin.final_hash);
@@ -57,17 +62,17 @@ if (release) {
     if (assets.length < 100) break;
   }
 }
-const missing = [...want].filter(([cid]) => !have.has(`${cid}.zkey`));
-console.log(`${want.size} files named on chain; ${want.size - missing.length} on the mirror; ${missing.length} missing`);
+const missing = [...want].filter(([name]) => !have.has(name));
+console.log(`${want.size} files named on chain (keys and circuits); ${want.size - missing.length} on the mirror; ${missing.length} missing`);
 if (check) process.exit(missing.length ? 1 : 0);
 
-for (const [cid, hash] of missing) {
-  const r = await fetch(`${D.blob_base}/zkeys/${cid}.zkey`);
-  if (!r.ok) { console.log(`  ${cid}: not in the primary store (${r.status}); skipped`); continue; }
+for (const [name, { path, hash }] of missing) {
+  const r = await fetch(`${D.blob_base}/${path}`);
+  if (!r.ok) { console.log(`  ${name}: not in the primary store (${r.status}); skipped`); continue; }
   const b = new Uint8Array(await r.arrayBuffer());
-  if (sha(b) !== hash) { console.log(`  ${cid}: primary copy has the wrong hash; skipped`); continue; }
-  const up = release.upload_url.replace(/\{.*$/, "") + `?name=${cid}.zkey`;
+  if (sha(b) !== hash) { console.log(`  ${name}: primary copy has the wrong hash; skipped`); continue; }
+  const up = release.upload_url.replace(/\{.*$/, "") + `?name=${name}`;
   await gh(up, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: b });
-  console.log(`  uploaded ${cid}.zkey (${b.length} bytes)`);
+  console.log(`  uploaded ${name} (${b.length} bytes)`);
 }
 console.log(`mirror: https://github.com/${REPO}/releases/tag/${TAG}`);
