@@ -42,6 +42,21 @@ Environment (Vercel project settings, or `.env.local` for `server/dev.js`):
 
 `scripts/put-key.mjs <file>` stores a file under its content address.
 
+## Seal status API
+
+Public, read-only, no key needed. Both read `registry.lookup` on the configured network at request time (CORS `*`, 60 s cache) and report the ledger they read at.
+
+| Request | Returns |
+| --- | --- |
+| `GET /api/seal?vk=<64 hex>&min=N` | JSON: `registered`, `sealed` (attestations ≥ `min`, default 1), `ceremony_id`, `contributors`, `attestations`, `beacon_ledger`, `beacon_hash`, `final_hash`, `final_url`, `registered_ledger`, `read_at_ledger` |
+| `GET /api/badge?vk=<64 hex>&min=N` | SVG badge: green "sealed", amber when attestations are short of `min`, red "not registered" |
+
+```sh
+curl -s "https://pyre-ceremony.vercel.app/api/seal?vk=74d5f68e0167f2b236685d5524883340c965bf409456dc3d910df53bd1b7f85e&min=2" | jq .sealed
+```
+
+A CI step can fail a release whose verifying key is not sealed. The badge is a status display; a contract should still gate on `is_sealed` on chain.
+
 ## Built with
 
 React, Tailwind CSS, recharts and zustand; UI components from the shadcnstore dashboard template

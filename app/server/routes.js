@@ -1,11 +1,14 @@
 // HTTP layer over core.js, as Web Request -> Response handlers. The Vercel
 // functions in api/ and the local server in dev.js both use these.
 import { handleUpload } from "@vercel/blob/client";
+import { badgeSvg, parseQuery, sealStatus } from "./seal.js";
 import { HttpError, config, createAccount, prepare, publicConfig, submit, uploadRules } from "./core.js";
 
-const json = (status, body) => new Response(JSON.stringify(body), {
-  status, headers: { "content-type": "application/json", "cache-control": "no-store" },
+const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
+  status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
 });
+// Public read-only answers: any site may fetch or embed them; a minute of edge cache.
+const PUBLIC = { "access-control-allow-origin": "*", "cache-control": "public, max-age=60, s-maxage=60" };
 
 async function readJson(request) {
   try { return await request.json(); } catch { throw new HttpError(400, "body must be JSON"); }
@@ -34,14 +37,20 @@ const ROUTES = {
   "POST /api/blob": async (r, _c, env) => blobToken(r, env),
   "POST /api/prepare": async (r, c, env) => prepare(c, await readJson(r), env),
   "POST /api/submit": async (r, c, env) => submit(c, await readJson(r), env),
+  "GET /api/seal": async (r, c, _env, opts) => json(200, await sealStatus(c, parseQuery(r.url), opts.reader), PUBLIC),
+  "GET /api/badge": async (r, c, _env, opts) => new Response(badgeSvg(await sealStatus(c, parseQuery(r.url), opts.reader)), {
+    headers: { "content-type": "image/svg+xml; charset=utf-8", ...PUBLIC },
+  }),
 };
 
 export async function handle(request, env = process.env, opts = {}) {
   const path = new URL(request.url).pathname.replace(/\/$/, "");
-  const route = ROUTES[`${request.method} ${path}`];
+  const method = request.method === "HEAD" ? "GET" : request.method;
+  const route = ROUTES[`${method} ${path}`];
   if (!route) return json(404, { error: "not found" });
   try {
-    return json(200, await route(request, config(env), env, opts));
+    const out = await route(request, config(env), env, opts);
+    return out instanceof Response ? out : json(200, out);
   } catch (e) {
     if (e instanceof HttpError) {
       // Refusals go to the function log (no secrets: messages are written for the browser).

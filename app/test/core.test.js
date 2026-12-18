@@ -7,6 +7,7 @@ import { cidRaw, config, sha256Hex, uploadRules, assertContributeEntry, accountA
 import { countRecent, checkSponsor, limits } from "../server/limits.js";
 import { makeStamp, stampOk } from "../src/stamp.js";
 import { handle } from "../server/routes.js";
+import { badgeSvg } from "../server/seal.js";
 import { signaturePayload, signatureScVal, contributeArgs } from "../src/entry.js";
 import { checkAssertion, derToLowS } from "../src/passkey.js";
 import { encodeSnarkjs, findKeys, parts, interfaceOf } from "../src/vk.js";
@@ -265,4 +266,34 @@ test("the API answers config without secrets and refuses bad input before touchi
 
   const notJson = await handle(new Request("http://x/api/prepare", { method: "POST", body: "{" }), e);
   assert.equal(notJson.status, 400);
+});
+
+test("seal status and badge: JSON and SVG from the registry record, bad input refused", async () => {
+  const vk = "ab".repeat(32);
+  const rec = { ceremony_id: 4, contributors: 6, attestations: 2, beacon_ledger: 6297690, beacon_hash: "cd".repeat(32), final_hash: "ef".repeat(32), final_cid: "bafkreiexample", registered_ledger: 6297700 };
+  const fake = (r) => ({ lookup: async () => r, latestLedger: async () => 6300000 });
+  const get = (path, reader) => handle(new Request(`http://x${path}`), env, { reader });
+
+  const s = await (await get(`/api/seal?vk=${vk}&min=2`, fake(rec))).json();
+  assert.equal(s.sealed, true);
+  assert.equal(s.contributors, 6);
+  assert.equal(s.read_at_ledger, 6300000);
+  assert.match(s.final_url, /zkeys\/bafkreiexample\.zkey$/);
+  assert.equal((await (await get(`/api/seal?vk=${vk}&min=3`, fake(rec))).json()).sealed, false);
+  const none = await (await get(`/api/seal?vk=0x${vk.toUpperCase()}`, fake(null))).json();
+  assert.deepEqual([none.registered, none.sealed, none.vk_hash], [false, false, vk]);
+
+  const b = await get(`/api/badge?vk=${vk}&min=2`, fake(rec));
+  assert.equal(b.headers.get("content-type"), "image/svg+xml; charset=utf-8");
+  assert.equal(b.headers.get("access-control-allow-origin"), "*");
+  const svg = await b.text();
+  assert.match(svg, /sealed · 6 contributors · 2 attestations/);
+  assert.match(svg, /#1d7a3a/);
+  assert.match(await (await get(`/api/badge?vk=${vk}&min=5`, fake(rec))).text(), /2\/5 attestations/);
+  assert.match(await (await get(`/api/badge?vk=${vk}`, fake(null))).text(), /not registered/);
+  assert.doesNotMatch(badgeSvg({ registered: true, sealed: true, contributors: "<x>", attestations: 1, network: "t", read_at_ledger: 1 }), /<x>/);
+
+  for (const q of ["", "?vk=xyz", `?vk=${vk}&min=-1`, `?vk=${vk}&min=1.5`]) {
+    assert.equal((await get(`/api/seal${q}`, fake(rec))).status, 400, q);
+  }
 });

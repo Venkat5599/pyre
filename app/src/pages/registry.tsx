@@ -1,10 +1,31 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell } from "@/components/pyre";
 import { fmt, type Row, short, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 
 const lnk = "underline decoration-foreground/20 underline-offset-[3px] transition-colors hover:decoration-amber";
+
+/** README badge for a key, served from /api/badge and read live from the registry. */
+function Embed({ vk }: { vk: string }) {
+  const [copied, setCopied] = useState(false);
+  const base = location.origin;
+  const md = `[![pyre key](${base}/api/badge?vk=${vk}&min=2)](${base}/#/check?q=${vk})`;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <img src={`/api/badge?vk=${vk}&min=2`} alt="Seal status badge for this key" height={20} />
+        <Button variant="outline" className="h-8 rounded-full px-3 text-xs"
+          onClick={async () => { await navigator.clipboard.writeText(md); setCopied(true); setTimeout(() => setCopied(false), 1600); }}>
+          {copied ? "Copied" : "Copy badge markdown"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        JSON for scripts and CI: <a className={lnk} href={`/api/seal?vk=${vk}&min=2`}><code className="num">/api/seal?vk=…&amp;min=2</code></a>, read from the registry on every request.
+      </p>
+    </div>
+  );
+}
 
 function SealCard({ r }: { r: Row }) {
   const { attesters, loadAttesters } = usePyre();
@@ -32,6 +53,7 @@ function SealCard({ r }: { r: Row }) {
           <span className="flex flex-wrap gap-x-3 gap-y-1">{list.map((a) => <ChainLink key={a} kind="account" id={a} />)}</span>
         )],
       ]} />
+      <Embed vk={s.vk_hash} />
       <p className="text-xs text-muted-foreground">Each attester downloaded every key file, checked it against the chain, ran the transcript verification and the beacon step, and got this same key.</p>
     </section>
   );
