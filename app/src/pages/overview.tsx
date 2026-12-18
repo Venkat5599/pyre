@@ -11,16 +11,20 @@ function LiveCeremony({ r }: { r: Row }) {
   const ledger = usePyre((s) => s.ledger);
   const st = statusOf(r, ledger);
   const left = Math.max(0, r.c.min_contributors - r.c.count);
+  const open = st === "open";
+  const heading = open ? "taking contributions" : st === "sealed" ? "sealed" : "closed to contributions";
   return (
     <section aria-labelledby="live-h" className="flex min-w-0 flex-col gap-5 rounded-2xl bg-card p-6 ring-1 ring-foreground/8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="live-h" className="text-base font-medium">Ceremony {r.id}, taking contributions</h2>
+        <h2 id="live-h" className="text-base font-medium">Ceremony {r.id}, {heading}</h2>
         <StatusBadge status={st} />
       </div>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="num text-6xl font-medium tracking-tight">{r.c.count}</span>
         <span className="text-muted-foreground">
-          of at least {r.c.min_contributors} contributions{left > 0 ? `, ${left} more before it can close` : ", enough to close"}
+          {open
+            ? <>of at least {r.c.min_contributors} contributions{left > 0 ? `, ${left} more before it can close` : ", enough to close"}</>
+            : <>contributions, closed with beacon ledger <span className="num">{fmt(r.c.beacon_ledger)}</span></>}
         </span>
       </div>
       <Tally count={r.c.count} min={r.c.min_contributors} />
@@ -30,7 +34,9 @@ function LiveCeremony({ r }: { r: Row }) {
         ["Curve", r.c.curve],
       ]} />
       <div className="flex flex-wrap gap-2">
-        <Button className="h-10 rounded-full px-5" nativeButton={false} render={<a href={href("/contribute")} />}>Contribute from this tab</Button>
+        {open
+          ? <Button className="h-10 rounded-full px-5" nativeButton={false} render={<a href={href("/contribute")} />}>Contribute from this tab</Button>
+          : <Button className="h-10 rounded-full px-5" nativeButton={false} render={<a href={href(`/ceremonies/${r.id}`)} />}>Audit it yourself</Button>}
         <Button variant="outline" className="h-10 rounded-full px-5" nativeButton={false} render={<a href={href(`/ceremonies/${r.id}`)} />}>Every step</Button>
       </div>
     </section>
