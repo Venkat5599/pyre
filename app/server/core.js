@@ -147,8 +147,8 @@ export function uploadRules(pathname, clientPayload, now = Date.now()) {
   };
 }
 
-function contributeOp(c, a) {
-  const [id, prev, next, cid] = contributeArgs(c.ceremonyId, a);
+function contributeOp(c, a, ceremonyId = c.ceremonyId) {
+  const [id, prev, next, cid] = contributeArgs(ceremonyId, a);
   return new Contract(c.ceremony).call("contribute", id, new Address(a.account).toScVal(), prev, next, cid);
 }
 
@@ -160,9 +160,9 @@ function checkArgs(c, a) {
 }
 
 /** The one invocation the sponsor pays for: contribute on this ceremony, nothing else. */
-export function assertContributeEntry(c, entry, a) {
+export function assertContributeEntry(c, entry, a, ceremonyId = c.ceremonyId) {
   try {
-    checkEntry(c.ceremony, c.ceremonyId, entry, a);
+    checkEntry(c.ceremony, ceremonyId, entry, a);
   } catch (e) {
     if (e instanceof EntryError) throw new HttpError(400, e.message);
     throw e;
@@ -175,15 +175,36 @@ async function fetchKey(c, cid) {
   return new Uint8Array(await r.arrayBuffer());
 }
 
+/**
+ * Which ceremony a contribution goes to. Any open ceremony on this contract
+ * qualifies if it was opened by the same opener as the deployment's ceremony
+ * and is for the same circuit and stage one (the app serves those files), so
+ * a new ceremony needs no redeploy, and the sponsor never pays for a
+ * stranger's ceremony.
+ */
+export async function contributable(c, chain, requested) {
+  const id = requested ?? c.ceremonyId;
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "ceremonyId must be a positive integer");
+  const [base, cer] = await Promise.all([
+    chain.ceremony(c.ceremonyId),
+    id === c.ceremonyId ? null : chain.ceremony(id).catch(() => { throw new HttpError(400, `ceremony ${id} does not exist`); }),
+  ]);
+  const target = cer ?? base;
+  if (target.opener !== base.opener) throw new HttpError(400, `ceremony ${id} was not opened by this deployment's opener`);
+  if (target.circuit_hash !== base.circuit_hash || target.ptau_hash !== base.ptau_hash) throw new HttpError(400, `ceremony ${id} is for a different circuit`);
+  if (Number(target.beacon_ledger) !== 0) throw new HttpError(400, `ceremony ${id} is closed`);
+  return { id, cer: target };
+}
+
 /** Build the contribution, simulate it, and hand back the auth entry to sign. */
 export async function prepare(c, body, env = process.env) {
   checkArgs(c, body);
   const kp = sponsorKey(env);
   const chain = reader(c);
-  const cer = await chain.ceremony(c.ceremonyId);
+  const { id, cer } = await contributable(c, chain, body.ceremonyId);
   await Promise.all([
     checkSponsor(c, kp.publicKey(), "invoke", env),
-    checkRecentContributor(chain, c.ceremonyId, Number(cer.count), body.account),
+    checkRecentContributor(chain, id, Number(cer.count), body.account),
   ]);
   const file = await fetchKey(c, body.cid);
   if (Buffer.from(file.subarray(0, 4)).toString() !== "zkey") throw new HttpError(400, "the stored file is not a .zkey");
@@ -191,13 +212,13 @@ export async function prepare(c, body, env = process.env) {
   const server = new rpc.Server(c.rpc);
   const src = await server.getAccount(kp.publicKey());
   const tx = new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: c.passphrase })
-    .addOperation(contributeOp(c, body)).setTimeout(60).build();
+    .addOperation(contributeOp(c, body, id)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new HttpError(400, `refused in simulation: ${sim.error.split("\n")[0]}`);
   const auth = sim.result?.auth ?? [];
   if (auth.length !== 1) throw new HttpError(500, `expected one auth entry, got ${auth.length}`);
   const entry = auth[0];
-  assertContributeEntry(c, entry, body);
+  assertContributeEntry(c, entry, body, id);
   entry.credentials().address().signatureExpirationLedger(sim.latestLedger + SIG_LEDGERS);
   return { entry: entry.toXDR("base64"), expiration: sim.latestLedger + SIG_LEDGERS };
 }
@@ -207,7 +228,8 @@ export async function submit(c, body, env = process.env) {
   checkArgs(c, body);
   let entry;
   try { entry = xdr.SorobanAuthorizationEntry.fromXDR(body.entry, "base64"); } catch { throw new HttpError(400, "entry is not a valid auth entry"); }
-  assertContributeEntry(c, entry, body);
+  const { id } = await contributable(c, reader(c), body.ceremonyId);
+  assertContributeEntry(c, entry, body, id);
   try {
     entry.credentials().address().signature(signatureScVal(body.signature));
   } catch (e) {
@@ -216,7 +238,7 @@ export async function submit(c, body, env = process.env) {
   const kp = sponsorKey(env);
   await checkSponsor(c, kp.publicKey(), "invoke", env);
   const server = new rpc.Server(c.rpc);
-  const op = contributeOp(c, body);
+  const op = contributeOp(c, body, id);
   const r = await send(server, c, kp, (b) => b.addOperation(Operation.invokeHostFunction({
     func: op.body().invokeHostFunctionOp().hostFunction(), auth: [entry],
   })));
