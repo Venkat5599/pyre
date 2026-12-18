@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, Stat, StatusBadge, Tally } from "@/components/pyre";
-import { ago, fmt, type Row, short, statusOf, usePyre } from "@/lib/pyre";
+import { ago, fmt, liveCeremony, type Row, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 
 function LiveCeremony({ r }: { r: Row }) {
@@ -119,7 +119,7 @@ export function Recent({ rows, limit = 10 }: { rows: Row[]; limit?: number }) {
 export default function Overview() {
   const { cfg, rows, loaded, error, lastId } = usePyre();
   const list = Object.values(rows).sort((a, b) => a.id - b.id);
-  const live = cfg ? rows[cfg.ceremonyId] : undefined;
+  const live = liveCeremony(cfg, rows);
   const steps = list.reduce((n, r) => n + r.steps.length, 0);
   const sealed = list.filter((r) => r.seal);
   const attest = sealed.reduce((n, r) => n + (r.seal?.attestations ?? 0), 0);
@@ -142,7 +142,7 @@ export default function Overview() {
             <div className="min-w-0 lg:col-span-2"><Recent rows={list} /></div>
             <div className="flex min-w-0 flex-col gap-4">
               <Seals rows={list} />
-              <PerCeremony rows={list} live={cfg?.ceremonyId ?? 0} />
+              <PerCeremony rows={list} live={live?.id ?? 0} />
             </div>
           </div>
           <a href={href("/ceremonies")} className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground transition-colors hover:text-foreground">

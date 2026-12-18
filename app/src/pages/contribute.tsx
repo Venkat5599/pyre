@@ -6,7 +6,7 @@ import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBad
 import { contribute } from "../contribute.js";
 import { createPasskey, supported } from "../passkey.js";
 import { makeStamp } from "../stamp.js";
-import { ago, fmt, type Me, short, statusOf, usePyre } from "@/lib/pyre";
+import { ago, fmt, liveCeremony, type Me, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ function Flow() {
   const [states, setStates] = useState<Record<string, StageState>>({});
   const [done, setDone] = useState<Done | null>(null);
   const [err, setErr] = useState("");
-  const r = cfg ? rows[cfg.ceremonyId] : undefined;
+  const r = liveCeremony(cfg, rows);
   if (!cfg || !chain || !r) return <Reading />;
   if (r.c.beacon_ledger) {
     return <Panel title="Contributions are closed"><p className="text-sm text-muted-foreground">Ceremony {r.id} stopped taking contributions when its beacon ledger was fixed.</p></Panel>;
@@ -70,7 +70,7 @@ function Flow() {
       }
       const acct = await ensureAccount();
       setNote("");
-      const out = await contribute(cfg, chain, acct, { typed, name: "pyre web" }, (stage: string) => {
+      const out = await contribute(cfg, chain, r!.id, acct, { typed, name: "pyre web" }, (stage: string) => {
         current = stage; seen.push(stage);
         setStates(Object.fromEntries(STAGES.map(([k]) => [k, k === stage ? "now" : seen.includes(k) ? "done" : ""])) as Record<string, StageState>);
       });
@@ -173,7 +173,7 @@ function MyPasskey() {
 
 export default function Contribute() {
   const { cfg, rows } = usePyre();
-  const r = cfg ? rows[cfg.ceremonyId] : undefined;
+  const r = liveCeremony(cfg, rows);
   return (
     <Shell path="/contribute" crumbs={[{ label: "Contribute" }]}>
       <PageTitle title={r ? `Contribute to ceremony ${r.id}` : "Contribute"}

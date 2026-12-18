@@ -22,6 +22,22 @@ export interface Seal {
   beacon_ledger: number; beacon_hash: string; final_hash: string; final_cid: string; registered_ledger: number;
 }
 export interface Row { id: number; c: Ceremony; fin: Final | null; seal: Seal | null; steps: Step[] }
+
+/**
+ * The ceremony the app contributes to: the newest open one opened by the same
+ * opener, for the same circuit, as the deployment's configured ceremony (the
+ * relay applies the same rule). Falls back to the configured one, so a page
+ * still has something to show when every ceremony is closed.
+ */
+export function liveCeremony(cfg: Config | null, rows: Record<number, Row>): Row | undefined {
+  if (!cfg) return undefined;
+  const base = rows[cfg.ceremonyId];
+  if (!base) return undefined;
+  const open = Object.values(rows)
+    .filter((r) => !r.c.beacon_ledger && r.c.opener === base.c.opener && r.c.circuit_hash === base.c.circuit_hash && r.c.ptau_hash === base.c.ptau_hash)
+    .sort((a, b) => b.id - a.id);
+  return open[0] ?? base;
+}
 export type Status = "open" | "closing" | "sealed" | "closed";
 
 export interface Me { credentialId: string; publicKey: string; address: string; network: string; ceremony: string }

@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBadge , Tally } from "@/components/pyre";
-import { ago, fmt, type Row, short, statusOf, usePyre } from "@/lib/pyre";
+import { ago, fmt, liveCeremony, type Row, short, statusOf, usePyre } from "@/lib/pyre";
 import { href } from "@/lib/router";
 import { VerifyPanel } from "@/pages/verify";
 
@@ -8,6 +8,7 @@ const lnk = "underline decoration-foreground/20 underline-offset-[3px] transitio
 
 export function CeremonyList() {
   const { cfg, rows, ledger, loaded } = usePyre();
+  const liveId = liveCeremony(cfg, rows)?.id;
   const list = Object.values(rows).sort((a, b) => b.id - a.id);
   return (
     <Shell path="/ceremonies" crumbs={[{ label: "Ceremonies" }]}>
@@ -28,7 +29,7 @@ export function CeremonyList() {
                     <TableCell className="ps-5">
                       <a href={href(`/ceremonies/${r.id}`)} className={`font-medium ${lnk}`}>#{r.id}</a>
                       {r.c.parent > 0 && <span className="ms-2 text-xs text-muted-foreground">fork of #{r.c.parent}</span>}
-                      {cfg?.ceremonyId === r.id && <span className="ms-2 text-xs text-amber-ink">contribute here</span>}
+                      {liveId === r.id && <span className="ms-2 text-xs text-amber-ink">contribute here</span>}
                       {Object.values(rows).some((x) => x.c.parent === r.id) && <span className="ms-2 text-xs text-muted-foreground">forked into #{Object.values(rows).filter((x) => x.c.parent === r.id).map((x) => x.id).join(", #")}</span>}
                     </TableCell>
                     <TableCell><StatusBadge status={statusOf(r, ledger)} /></TableCell>
