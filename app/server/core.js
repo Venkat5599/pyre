@@ -1,7 +1,7 @@
-// Server side of the contribution app: the fee sponsor deploys passkey accounts
-// and relays contributions so contributors need no XLM. The sponsor never signs
-// for a contributor: it only pays fees, and it refuses to pay for anything but
-// a pyre-ceremony `contribute` whose key file it has checked.
+// Server side of the app: the fee sponsor deploys passkey accounts, relays
+// contributions, and relays a team's `open`, so nobody needs XLM. The sponsor
+// never signs for anyone: it only pays fees, and only for a pyre-ceremony
+// `contribute` or `open` whose files it has checked.
 //
 // Used by the Vercel functions in api/ and by server/dev.js for local tests.
 import {
@@ -11,7 +11,10 @@ import {
 import { createHash } from "node:crypto";
 import { reader } from "../src/chain.js";
 import { cidFromSha256, fromHex, toHex } from "../src/cid.js";
-import { EntryError, assertContributeEntry as checkEntry, contributeArgs, signaturePayload, signatureScVal } from "../src/entry.js";
+import { EntryError, assertContributeEntry as checkEntry, assertOpenEntry as checkOpenEntry, assertCallEntry, contributeArgs, openArgs, signaturePayload, signatureScVal } from "../src/entry.js";
+import { PTAU, ptauByHash } from "../src/ptau.js";
+import { ActionError, actionCall, checkAction } from "../src/actions.js";
+import { circuitPath } from "../src/files.js";
 import { stampOk } from "../src/stamp.js";
 import { HttpError } from "./errors.js";
 import { checkRecentContributor, checkSponsor } from "./limits.js";
@@ -98,12 +101,24 @@ async function send(server, c, kp, build) {
   throw new HttpError(503, "network busy, try again");
 }
 
-async function contractExists(server, address) {
-  const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+function instanceKey(address) {
+  return xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Address(address).toScAddress(), key: xdr.ScVal.scvLedgerKeyContractInstance(),
     durability: xdr.ContractDataDurability.persistent(),
   }));
-  return (await server.getLedgerEntries(key)).entries.length > 0;
+}
+
+async function contractExists(server, address) {
+  return (await server.getLedgerEntries(instanceKey(address))).entries.length > 0;
+}
+
+/** True if `address` is a deployed pyre-account (runs the account WASM this deployment uses). */
+export async function isPasskeyAccount(c, address, server = new rpc.Server(c.rpc)) {
+  if (!StrKey.isValidContract(address ?? "")) return false;
+  const r = await server.getLedgerEntries(instanceKey(address));
+  if (!r.entries.length) return false;
+  const exe = r.entries[0].val.contractData().val().instance().executable();
+  return exe.switch().name === "contractExecutableWasm" && Buffer.from(exe.wasmHash()).toString("hex") === c.accountWasm;
 }
 
 /** Deploy (once) the passkey account for this credential. Idempotent. */
@@ -132,8 +147,9 @@ export async function createAccount(c, body, env = process.env) {
  * signed or paid for, so a file that does not match its name is never used.
  */
 export function uploadRules(pathname, clientPayload, now = Date.now()) {
-  const m = /^zkeys\/(bafkrei[a-z2-7]{52})\.zkey$/.exec(pathname ?? "");
-  if (!m) throw new HttpError(400, "uploads go to zkeys/<cid>.zkey only");
+  const m = /^(?:zkeys\/(bafkrei[a-z2-7]{52})\.zkey|circuits\/(bafkrei[a-z2-7]{52})\.r1cs)$/.exec(pathname ?? "");
+  if (!m) throw new HttpError(400, "uploads go to zkeys/<cid>.zkey or circuits/<cid>.r1cs only");
+  m[1] = m[1] ?? m[2];
   let p;
   try { p = JSON.parse(clientPayload ?? ""); } catch { throw new HttpError(400, "upload payload must be JSON"); }
   if (!isHex(p?.sha256, 64) || cidFromSha256(fromHex(p.sha256)) !== m[1]) throw new HttpError(400, "the path is not the content address of this key's hash");
@@ -176,13 +192,14 @@ async function fetchKey(c, cid) {
 }
 
 /**
- * Which ceremony a contribution goes to. Any open ceremony on this contract
- * qualifies if it was opened by the same opener as the deployment's ceremony
- * and is for the same circuit and stage one (the app serves those files), so
- * a new ceremony needs no redeploy, and the sponsor never pays for a
- * stranger's ceremony.
+ * Which ceremony a contribution goes to. The sponsor pays for an open ceremony
+ * if it was opened either by this deployment's opener (the ceremony in
+ * PYRE_CEREMONY_ID) or by a Pyre passkey account (a team that opened it from
+ * the console), and if its stage one is a public file Pyre knows, so the
+ * contributor's browser can fetch and check every input. It never pays for a
+ * ceremony a stranger opened with an ordinary account.
  */
-export async function contributable(c, chain, requested) {
+export async function contributable(c, chain, requested, isAccount = (a) => isPasskeyAccount(c, a)) {
   const id = requested ?? c.ceremonyId;
   if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, "ceremonyId must be a positive integer");
   const [base, cer] = await Promise.all([
@@ -190,10 +207,87 @@ export async function contributable(c, chain, requested) {
     id === c.ceremonyId ? null : chain.ceremony(id).catch(() => { throw new HttpError(400, `ceremony ${id} does not exist`); }),
   ]);
   const target = cer ?? base;
-  if (target.opener !== base.opener) throw new HttpError(400, `ceremony ${id} was not opened by this deployment's opener`);
-  if (target.circuit_hash !== base.circuit_hash || target.ptau_hash !== base.ptau_hash) throw new HttpError(400, `ceremony ${id} is for a different circuit`);
+  if (target.opener !== base.opener && !(await isAccount(target.opener))) {
+    throw new HttpError(400, `ceremony ${id} was not opened through Pyre`);
+  }
+  if (!ptauByHash(target.ptau_hash)) throw new HttpError(400, `ceremony ${id} starts from a stage-one file Pyre does not know`);
   if (Number(target.beacon_ledger) !== 0) throw new HttpError(400, `ceremony ${id} is closed`);
   return { id, cer: target };
+}
+
+const MAX_MIN_CONTRIBUTORS = 1000;
+const MAX_DELAY = 17_280 * 7; // a week of ledgers
+
+function checkOpenArgs(a) {
+  if (!StrKey.isValidContract(a?.account ?? "")) throw new HttpError(400, "account must be a C... contract address");
+  for (const k of ["circuitHash", "k0Hash", "ptauHash"]) if (!isHex(a[k], 64)) throw new HttpError(400, `${k} must be 32 bytes hex`);
+  if (!ptauByHash(a.ptauHash)) throw new HttpError(400, `ptauHash must be one of the public stage-one files (powers ${Object.keys(PTAU).join(", ")})`);
+  if (!Number.isInteger(a.minContributors) || a.minContributors < 1 || a.minContributors > MAX_MIN_CONTRIBUTORS) throw new HttpError(400, `minContributors must be 1 to ${MAX_MIN_CONTRIBUTORS}`);
+  if (!Number.isInteger(a.delay) || a.delay < 12 || a.delay > MAX_DELAY) throw new HttpError(400, `delay must be 12 to ${MAX_DELAY} ledgers`);
+}
+
+async function fetchStored(c, path, want, magic) {
+  const r = await fetch(`${c.blobBase}/${path}`);
+  if (!r.ok) throw new HttpError(400, `${path} is not stored (${r.status})`);
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (Buffer.from(b.subarray(0, 4)).toString() !== magic) throw new HttpError(400, `${path} is not a .${magic} file`);
+  if (sha256Hex(b) !== want) throw new HttpError(400, `${path} does not hash to the value given`);
+  return b;
+}
+
+function openOp(c, a) {
+  return new Contract(c.ceremony).call("open", ...openArgs(a));
+}
+
+/**
+ * Open a ceremony for a team, signed by their passkey account, paid by the
+ * sponsor. The circuit and first key must already be stored under their
+ * content addresses; the first contributor's browser checks the key really
+ * comes from that circuit and stage one before building on it.
+ */
+export async function openPrepare(c, body, env = process.env) {
+  checkOpenArgs(body);
+  const kp = sponsorKey(env);
+  const server = new rpc.Server(c.rpc);
+  if (!(await isPasskeyAccount(c, body.account, server))) throw new HttpError(400, "account must be a Pyre passkey account");
+  await checkSponsor(c, kp.publicKey(), "invoke", env);
+  await fetchStored(c, circuitPath(cidFromSha256(fromHex(body.circuitHash))), body.circuitHash, "r1cs");
+  await fetchStored(c, `zkeys/${cidFromSha256(fromHex(body.k0Hash))}.zkey`, body.k0Hash, "zkey");
+  const src = await server.getAccount(kp.publicKey());
+  const tx = new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: c.passphrase })
+    .addOperation(openOp(c, body)).setTimeout(60).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new HttpError(400, `refused in simulation: ${sim.error.split("\n")[0]}`);
+  const auth = sim.result?.auth ?? [];
+  if (auth.length !== 1) throw new HttpError(500, `expected one auth entry, got ${auth.length}`);
+  const entry = auth[0];
+  assertOpen(c, entry, body);
+  entry.credentials().address().signatureExpirationLedger(sim.latestLedger + SIG_LEDGERS);
+  return { entry: entry.toXDR("base64"), expiration: sim.latestLedger + SIG_LEDGERS };
+}
+
+function assertOpen(c, entry, a) {
+  try { checkOpenEntry(c.ceremony, entry, a); } catch (e) {
+    if (e instanceof EntryError) throw new HttpError(400, e.message);
+    throw e;
+  }
+}
+
+/** Attach the passkey signature to the open and submit it; returns the new ceremony id. */
+export async function openSubmit(c, body, env = process.env) {
+  checkOpenArgs(body);
+  let entry;
+  try { entry = xdr.SorobanAuthorizationEntry.fromXDR(body.entry, "base64"); } catch { throw new HttpError(400, "entry is not a valid auth entry"); }
+  assertOpen(c, entry, body);
+  try { entry.credentials().address().signature(signatureScVal(body.signature)); } catch (e) { throw new HttpError(400, e.message); }
+  const kp = sponsorKey(env);
+  await checkSponsor(c, kp.publicKey(), "invoke", env);
+  const server = new rpc.Server(c.rpc);
+  const op = openOp(c, body);
+  const r = await send(server, c, kp, (b) => b.addOperation(Operation.invokeHostFunction({
+    func: op.body().invokeHostFunctionOp().hostFunction(), auth: [entry],
+  })));
+  return { tx: r.hash, ceremonyId: Number(r.returnValue) };
 }
 
 /** Build the contribution, simulate it, and hand back the auth entry to sign. */
@@ -243,4 +337,69 @@ export async function submit(c, body, env = process.env) {
     func: op.body().invokeHostFunctionOp().hostFunction(), auth: [entry],
   })));
   return { tx: r.hash, index: r.returnValue };
+}
+
+/**
+ * After open: the opener closes (commit_beacon) and finalizes; anyone attests.
+ * The contracts enforce who may do what (opener.require_auth, attester auth,
+ * one attestation each); the relay only checks the request, that the signer
+ * is a Pyre passkey account, and for finalize that the final key is stored.
+ */
+function validAction(a) {
+  try { checkAction(a); } catch (e) { if (e instanceof ActionError) throw new HttpError(400, e.message); throw e; }
+  if (!StrKey.isValidContract(a.account ?? "")) throw new HttpError(400, "account must be a C... contract address");
+}
+
+function assertAction(c, entry, a) {
+  const call = actionCall(c, a);
+  try { assertCallEntry(call.contract, call.fn, call.args, entry, a.account); } catch (e) {
+    if (e instanceof EntryError) throw new HttpError(400, e.message);
+    throw e;
+  }
+}
+
+export async function actPrepare(c, body, env = process.env) {
+  validAction(body);
+  const kp = sponsorKey(env);
+  const server = new rpc.Server(c.rpc);
+  if (!(await isPasskeyAccount(c, body.account, server))) throw new HttpError(400, "account must be a Pyre passkey account");
+  await checkSponsor(c, kp.publicKey(), "invoke", env);
+  if (body.action === "finalize") await fetchStored(c, `zkeys/${body.finalCid}.zkey`, body.finalHash, "zkey");
+  const call = actionCall(c, body);
+  const src = await server.getAccount(kp.publicKey());
+  const tx = new TransactionBuilder(src, { fee: BASE_FEE, networkPassphrase: c.passphrase })
+    .addOperation(new Contract(call.contract).call(call.fn, ...call.args)).setTimeout(60).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new HttpError(400, `refused in simulation: ${sim.error.split("\n")[0]}`);
+  const auth = sim.result?.auth ?? [];
+  if (auth.length !== 1) throw new HttpError(500, `expected one auth entry, got ${auth.length}`);
+  const entry = auth[0];
+  assertAction(c, entry, body);
+  entry.credentials().address().signatureExpirationLedger(sim.latestLedger + SIG_LEDGERS);
+  return { entry: entry.toXDR("base64"), expiration: sim.latestLedger + SIG_LEDGERS };
+}
+
+export async function actSubmit(c, body, env = process.env) {
+  validAction(body);
+  let entry;
+  try { entry = xdr.SorobanAuthorizationEntry.fromXDR(body.entry, "base64"); } catch { throw new HttpError(400, "entry is not a valid auth entry"); }
+  assertAction(c, entry, body);
+  try { entry.credentials().address().signature(signatureScVal(body.signature)); } catch (e) { throw new HttpError(400, e.message); }
+  const kp = sponsorKey(env);
+  await checkSponsor(c, kp.publicKey(), "invoke", env);
+  const server = new rpc.Server(c.rpc);
+  const call = actionCall(c, body);
+  const op = new Contract(call.contract).call(call.fn, ...call.args);
+  const r = await send(server, c, kp, (b) => b.addOperation(Operation.invokeHostFunction({
+    func: op.body().invokeHostFunctionOp().hostFunction(), auth: [entry],
+  })));
+  const out = { tx: r.hash, action: body.action };
+  if (body.action === "finalize") {
+    // Registering needs no signature: the registry copies the record from the ceremony contract.
+    out.vkHash = Buffer.from(r.returnValue).toString("hex");
+    const reg = await send(server, c, kp, (b) => b.addOperation(new Contract(c.registry).call("register", nativeToScVal(BigInt(body.id), { type: "u64" }))));
+    out.registerTx = reg.hash;
+  }
+  if (body.action === "attest") out.attestations = Number(r.returnValue);
+  return out;
 }

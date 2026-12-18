@@ -2,7 +2,7 @@
 // functions in api/ and the local server in dev.js both use these.
 import { handleUpload } from "@vercel/blob/client";
 import { badgeSvg, parseQuery, sealStatus } from "./seal.js";
-import { HttpError, config, createAccount, prepare, publicConfig, submit, uploadRules } from "./core.js";
+import { HttpError, actPrepare, actSubmit, config, createAccount, openPrepare, openSubmit, prepare, publicConfig, submit, uploadRules } from "./core.js";
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra },
@@ -37,6 +37,10 @@ const ROUTES = {
   "POST /api/blob": async (r, _c, env) => blobToken(r, env),
   "POST /api/prepare": async (r, c, env) => prepare(c, await readJson(r), env),
   "POST /api/submit": async (r, c, env) => submit(c, await readJson(r), env),
+  "POST /api/open-prepare": async (r, c, env) => openPrepare(c, await readJson(r), env),
+  "POST /api/open-submit": async (r, c, env) => openSubmit(c, await readJson(r), env),
+  "POST /api/act-prepare": async (r, c, env) => actPrepare(c, await readJson(r), env),
+  "POST /api/act-submit": async (r, c, env) => actSubmit(c, await readJson(r), env),
   "GET /api/seal": async (r, c, _env, opts) => json(200, await sealStatus(c, parseQuery(r.url), opts.reader), PUBLIC),
   "GET /api/badge": async (r, c, _env, opts) => new Response(badgeSvg(await sealStatus(c, parseQuery(r.url), opts.reader)), {
     headers: { "content-type": "image/svg+xml; charset=utf-8", ...PUBLIC },
