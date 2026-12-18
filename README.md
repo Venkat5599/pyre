@@ -10,7 +10,7 @@
 ### Private apps on Stellar get their master key from many people at once, so no single laptop can ever fake a proof.
 
 [![Status](https://img.shields.io/badge/status-full%20flow%20on%20testnet-f59e0b)](#live-status)
-[![tests](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml/badge.svg?branch=build%2Fceremony)](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml)
+[![tests](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Venkat5599/pyre/actions/workflows/tests.yml)
 [![App](https://img.shields.io/badge/app-pyre--ceremony.vercel.app-2e0404)](https://pyre-ceremony.vercel.app)
 [![Network](https://img.shields.io/badge/Stellar-Soroban-000000)](https://developers.stellar.org)
 [![Proofs](https://img.shields.io/badge/Groth16-BN254%20·%20BLS12--381-7C3AED)](docs/PITCH.md)
