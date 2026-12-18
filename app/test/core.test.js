@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { Address, Keypair, StrKey, authorizeEntry, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import * as snarkjs from "snarkjs";
-import { cidRaw, config, sha256Hex, uploadRules, assertContributeEntry, accountAddress, MAX_KEY_BYTES } from "../server/core.js";
+import { cidRaw, config, contributable, sha256Hex, uploadRules, assertContributeEntry, accountAddress, MAX_KEY_BYTES } from "../server/core.js";
 import { countRecent, checkSponsor, limits } from "../server/limits.js";
 import { makeStamp, stampOk } from "../src/stamp.js";
 import { handle } from "../server/routes.js";
@@ -296,4 +296,23 @@ test("seal status and badge: JSON and SVG from the registry record, bad input re
   for (const q of ["", "?vk=xyz", `?vk=${vk}&min=-1`, `?vk=${vk}&min=1.5`]) {
     assert.equal((await get(`/api/seal${q}`, fake(rec))).status, 400, q);
   }
+});
+
+test("the relay contributes to any open ceremony from the deployment's opener and circuit, nothing else", async () => {
+  const c = config(env);
+  const base = { opener: "GOPENER", circuit_hash: "aa", ptau_hash: "bb", beacon_ledger: 6297690, count: 6 };
+  const table = {
+    [c.ceremonyId]: base,
+    10: { ...base, beacon_ledger: 0, count: 0 },
+    11: { ...base, beacon_ledger: 0, opener: "GSTRANGER" },
+    12: { ...base, beacon_ledger: 0, circuit_hash: "cc" },
+  };
+  const chain = { ceremony: async (id) => { if (!table[id]) throw new Error("#1"); return table[id]; } };
+  assert.equal((await contributable(c, chain, 10)).id, 10);
+  await assert.rejects(contributable(c, chain, undefined), /closed/);
+  await assert.rejects(contributable(c, chain, 11), /opener/);
+  await assert.rejects(contributable(c, chain, 12), /different circuit/);
+  await assert.rejects(contributable(c, chain, 99), /does not exist/);
+  await assert.rejects(contributable(c, chain, 0), /positive integer/);
+  await assert.rejects(contributable(c, chain, "10"), /positive integer/);
 });
