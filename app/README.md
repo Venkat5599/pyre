@@ -17,6 +17,15 @@ The old addresses `/check?q=…` and `/?c=<id>` still work.
 
 The first contribution from a passkey also calls `/api/account`, which deploys that passkey's `pyre-account` contract once the browser shows a proof-of-work stamp for it (`src/stamp.js`).
 
+## How a team runs its own ceremony
+
+1. **Start a ceremony** (`#/open`): the browser reads the `.r1cs` header (`public/open-worker.js`), requires BN254, and picks the smallest public stage-one file that fits (`src/ptau.js`: the PSE perpetual powers-of-tau files, 2^8 to 2^16, by SHA-256). It downloads that file from PSE, checks its hash, and makes the first key with `snarkjs zkey new`.
+2. The circuit goes to `circuits/<cid>.r1cs` and the first key to `zkeys/<cid>.zkey`, each read back and checked. `/api/open-prepare` fetches both, checks their hashes, and simulates `open` with the person's passkey account as opener; the page checks the auth entry is exactly that `open` (`assertOpenEntry`) before the passkey signs, and `/api/open-submit` sends it. The page shows an invite link, `#/contribute?c=<id>`.
+3. Contributions work as above. Every page finds a ceremony's files from what it recorded on chain (`src/files.js`), so any circuit works the same.
+4. On the ceremony's page, the **Next step** panel lets the opener close (`commit_beacon` at a ledger `delay + 12` ahead) and, after that ledger, finalize: the browser runs the full audit, applies the beacon, stores the final key, and signs `finalize`; the relay registers the key in the same request. Anyone can then verify and attest. These go through `/api/act-prepare` and `/api/act-submit` (`src/actions.js` defines each call once for both sides).
+
+The relay pays for contributions only to ceremonies opened by the deployment's opener or by a Pyre passkey account, and only if their stage one is a known public file.
+
 ## Run it
 
 ```sh
