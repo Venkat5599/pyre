@@ -21,7 +21,7 @@
 
 </div>
 
-> **Status: the whole flow runs on Stellar testnet; nothing is on mainnet yet.** Contribute from a browser with a passkey at **https://pyre-ceremony.vercel.app**, audit any ceremony from your own browser on its page, and check any deployed verifier at **https://pyre-ceremony.vercel.app/#/check**. The testnet record, every transaction linked: [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md). Every row in [Live status](#live-status) says what exists today; [Updates](#updates) lists what changed, newest first.
+> **Status: the whole flow runs on Stellar testnet; nothing is on mainnet yet.** **Deliverable 1 is done:** a team can run its own ceremony from the console, start to finish, and the [developer guide](docs/GUIDE.md) is out ([what was accepted](#deliverables)). Contribute from a browser with a passkey at **https://pyre-ceremony.vercel.app**, audit any ceremony from your own browser on its page, and check any deployed verifier at **https://pyre-ceremony.vercel.app/#/check**. The testnet record, every transaction linked: [`rehearsal/TESTNET.md`](rehearsal/TESTNET.md). Every row in [Live status](#live-status) says what exists today; [Updates](#updates) lists what changed, newest first.
 
 Almost every private app on Stellar proves things with Groth16, because today it is the only proof system on Stellar that is both cheap to check on-chain and actually hides the private inputs. Groth16 has one catch: each app needs a one-time key setup, and whoever runs that setup alone holds a secret that lets them fake any proof the app will ever accept. A privacy pool built that way could be drained by its own developer, and nobody on-chain could tell.
 
@@ -41,6 +41,7 @@ PYRE        ->  everyone who joins must collude to fake one proof
 
 Newest first. Each line links to where it can be checked.
 
+- **2026-12-18 · Deliverable 1 done.** Both parts are live and checked: teams run their own ceremony from the console (open, invite, close, finalize, attest, all with a passkey; ceremony 9 went through every step on testnet), and the developer guide shows how to gate a verifier on `is_sealed`, with its code deployed on testnet. [Deliverables](#deliverables)
 - **2026-12-18 · A team can run its own ceremony from the console, start to finish.** New page **Start a ceremony**: upload a circom `.r1cs`; the browser checks it (BN254, up to 2^16), fetches the matching public stage-one file from PSE and checks its hash, makes the first key in a worker, stores the circuit and key under their content addresses, and opens the ceremony signed by a passkey (Pyre pays). The result is an invite link. Each ceremony page now has a **Next step** panel: the opener closes it with a beacon, then verifies the whole transcript in the browser and finalizes (registered in the same request); anyone can verify and attest. Run on testnet with a new circuit, every step from a browser: ceremony 9 opened, contributed to by a second passkey, closed (beacon ledger 6,313,716), finalized (vk `e2e5b161…`) and attested by a third; `is_sealed(vk, 1)` is `true`, and the key rebuilds from public data with [`rehearsal/reproduce.mjs`](rehearsal/reproduce.mjs). [`app/src/pages/open.tsx`](app/src/pages/open.tsx), [`app/src/pages/actions.tsx`](app/src/pages/actions.tsx), [`app/server/core.js`](app/server/core.js) `openPrepare` `actPrepare`
 - **2026-12-18 · Developer guide.** From a ceremony to a verifier whose constructor refuses any key that is not sealed, plus checking keys from CI. The Rust in it compiles as written and was deployed on testnet: accepted with ceremony 4's key at `min_attestations 2`, refused with `Error(Contract, #1)` at 3 and for a key with no ceremony. [`docs/GUIDE.md`](docs/GUIDE.md)
 - **2026-12-18 · The app follows the newest open ceremony.** Ceremony 4 sealed, and the app was pinned to it, so there was nothing left to do. Now the console and the relay pick the newest open ceremony from the same opener for the same circuit; ceremony 6 opened on chain and took its first contribution with no redeploy. [`app/server/core.js`](app/server/core.js) `contributable`, [`app/src/lib/pyre.ts`](app/src/lib/pyre.ts) `liveCeremony`
@@ -108,6 +109,7 @@ If you don't trust anyone in the list, add your own contribution. Then the key i
 - [Attack → test](#attack--test)
 - [Why Stellar is load-bearing](#why-stellar-is-load-bearing)
 - [Who uses it](#who-uses-it)
+- [Deliverables](#deliverables)
 - [Roadmap and acceptance criteria](#roadmap-and-acceptance-criteria)
 - [Tech stack](#tech-stack)
 - [Documentation](#documentation)
@@ -296,6 +298,17 @@ A Soroban app can call the registry at setup and refuse a key that one person ma
 - Users and reviewers who want to check an app before trusting it: the checker answers in one paste.
 
 The first sealed key is Pyre's own public ceremony, open to anyone, so the launch depends on no other team. Ceremonies for live apps follow it.
+
+## Deliverables
+
+The next 15 days, from what is built now. Each is done only when its evidence is public.
+
+| # | Days | Ships | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | 1–4 | A team opens and runs its own ceremony from the console with a passkey; developer guide for `is_sealed` in Rust | **Done** (2026-12-18) | Ceremony 9, a new circuit, opened, contributed to, closed, finalized and attested from browsers on testnet; `is_sealed(vk e2e5b161…, 1)` is `true`; final key reproduced on 2 machines. Guide code deployed on testnet: accepted for a sealed key, refused for an unsealed one. [`app/src/pages/open.tsx`](app/src/pages/open.tsx), [`docs/GUIDE.md`](docs/GUIDE.md) |
+| 2 | 5–8 | A real-size circuit (about 65,000 constraints), contribution times measured on a phone and a laptop | Next | |
+| 3 | 9–11 | Mainnet deploy and Pyre's first public ceremony | Planned; needs about 160 XLM of funding | [`rehearsal/deploy.py`](rehearsal/deploy.py) |
+| 4 | 12–15 | Real users: first on my own Stellar projects, then 2+ outside ZK teams and 15+ contributors who aren't me | Planned | |
 
 ## Roadmap and acceptance criteria
 
