@@ -298,21 +298,50 @@ test("seal status and badge: JSON and SVG from the registry record, bad input re
   }
 });
 
-test("the relay contributes to any open ceremony from the deployment's opener and circuit, nothing else", async () => {
+test("the relay pays for open ceremonies opened through Pyre, and nothing else", async () => {
   const c = config(env);
-  const base = { opener: "GOPENER", circuit_hash: "aa", ptau_hash: "bb", beacon_ledger: 6297690, count: 6 };
+  const PT8 = "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6";
+  const base = { opener: "GOPENER", circuit_hash: "aa", ptau_hash: PT8, beacon_ledger: 6297690, count: 6 };
   const table = {
     [c.ceremonyId]: base,
-    10: { ...base, beacon_ledger: 0, count: 0 },
-    11: { ...base, beacon_ledger: 0, opener: "GSTRANGER" },
-    12: { ...base, beacon_ledger: 0, circuit_hash: "cc" },
+    10: { ...base, beacon_ledger: 0, count: 0 },                     // deployment opener, new circuit is fine
+    11: { ...base, beacon_ledger: 0, opener: "GSTRANGER" },          // ordinary account: refused
+    12: { ...base, beacon_ledger: 0, opener: "CTEAMPASSKEY" },       // a team's passkey account: accepted
+    13: { ...base, beacon_ledger: 0, opener: "CTEAMPASSKEY", ptau_hash: "ff".repeat(32) }, // unknown stage one
   };
   const chain = { ceremony: async (id) => { if (!table[id]) throw new Error("#1"); return table[id]; } };
-  assert.equal((await contributable(c, chain, 10)).id, 10);
-  await assert.rejects(contributable(c, chain, undefined), /closed/);
-  await assert.rejects(contributable(c, chain, 11), /opener/);
-  await assert.rejects(contributable(c, chain, 12), /different circuit/);
-  await assert.rejects(contributable(c, chain, 99), /does not exist/);
-  await assert.rejects(contributable(c, chain, 0), /positive integer/);
-  await assert.rejects(contributable(c, chain, "10"), /positive integer/);
+  const isAccount = async (a) => a === "CTEAMPASSKEY";
+  assert.equal((await contributable(c, chain, 10, isAccount)).id, 10);
+  assert.equal((await contributable(c, chain, 12, isAccount)).id, 12);
+  await assert.rejects(contributable(c, chain, undefined, isAccount), /closed/);
+  await assert.rejects(contributable(c, chain, 11, isAccount), /not opened through Pyre/);
+  await assert.rejects(contributable(c, chain, 13, isAccount), /stage-one file/);
+  await assert.rejects(contributable(c, chain, 99, isAccount), /does not exist/);
+  await assert.rejects(contributable(c, chain, 0, isAccount), /positive integer/);
+  await assert.rejects(contributable(c, chain, "10", isAccount), /positive integer/);
+});
+
+test("open: the entry must be exactly the ceremony asked for, and bad parameters never reach the network", async () => {
+  const e = { ...env, PYRE_SPONSOR_SECRET: Keypair.random().secret() };
+  const call = (path, body) => handle(new Request(`http://x${path}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }), e);
+  const ok = { account: StrKey.encodeContract(Buffer.alloc(32, 3)), circuitHash: "11".repeat(32), k0Hash: "22".repeat(32),
+    ptauHash: "5c411c13838e8e3ff80b6f87b81a0a92a66d2e64e82dd6af88ffc8ea89a548f6", minContributors: 3, delay: 720 };
+  for (const bad of [{ ptauHash: "33".repeat(32) }, { minContributors: 0 }, { delay: 5 }, { account: "GABC" }, { k0Hash: "zz" }]) {
+    const r = await call("/api/open-prepare", { ...ok, ...bad });
+    assert.equal(r.status, 400, JSON.stringify(bad));
+  }
+  // The browser-side check: an entry for other parameters is refused before signing.
+  const { openArgs, assertOpenEntry } = await import("../src/entry.js");
+  const ceremony = config(env).ceremony;
+  const mk = (a) => new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
+      address: new Address(ok.account).toScAddress(), nonce: xdr.Int64.fromString("1"), signatureExpirationLedger: 10, signature: xdr.ScVal.scvVoid() })),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+        contractAddress: new Address(ceremony).toScAddress(), functionName: "open", args: openArgs(a) })),
+      subInvocations: [] }),
+  });
+  assert.doesNotThrow(() => assertOpenEntry(ceremony, mk(ok), ok));
+  assert.throws(() => assertOpenEntry(ceremony, mk({ ...ok, minContributors: 1 }), ok), /arguments differ/);
+  assert.throws(() => assertOpenEntry(ceremony, mk({ ...ok, k0Hash: "44".repeat(32) }), ok), /arguments differ/);
 });
