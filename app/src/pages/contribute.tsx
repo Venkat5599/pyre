@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChainLink, Facts, FileLink, PageTitle, Panel, Reading, Shell, StatusBadge , Tally } from "@/components/pyre";
 import { contribute } from "../contribute.js";
-import { createPasskey, supported } from "../passkey.js";
-import { makeStamp } from "../stamp.js";
-import { ago, fmt, liveCeremony, type Me, short, statusOf, usePyre } from "@/lib/pyre";
-import { href } from "@/lib/router";
+import { supported } from "../passkey.js";
+import { ensureAccount } from "@/lib/account";
+import { ago, fmt, liveCeremony, short, statusOf, usePyre } from "@/lib/pyre";
+import { href, useRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
 const STAGES: [string, string][] = [
@@ -30,33 +30,26 @@ function StageIcon({ state }: { state: StageState }) {
 
 interface Done { index: number; tx: string; cid: string; newHash: string }
 
+/** The ceremony this page contributes to: #/contribute?c=<id>, else the newest open one. */
+function useTarget() {
+  const { cfg, rows } = usePyre();
+  const { query } = useRoute();
+  const asked = Number(query.get("c"));
+  return Number.isSafeInteger(asked) && asked > 0 ? rows[asked] : liveCeremony(cfg, rows);
+}
+
 function Flow() {
-  const { cfg, chain, rows, me, setMe, refresh } = usePyre();
+  const { cfg, chain, me, setMe, refresh } = usePyre();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [states, setStates] = useState<Record<string, StageState>>({});
   const [done, setDone] = useState<Done | null>(null);
   const [err, setErr] = useState("");
-  const r = liveCeremony(cfg, rows);
+  const r = useTarget();
   if (!cfg || !chain || !r) return <Reading />;
   if (r.c.beacon_ledger) {
     return <Panel title="Contributions are closed"><p className="text-sm text-muted-foreground">Ceremony {r.id} stopped taking contributions when its beacon ledger was fixed.</p></Panel>;
-  }
-
-  async function ensureAccount(): Promise<Me> {
-    if (me) return me;
-    setNote("Creating a passkey on this device");
-    const pk = await createPasskey();
-    setNote("Doing a few seconds of work so new accounts cannot be spammed");
-    const stamp = await makeStamp(pk.publicKey, pk.credentialId);
-    setNote("Setting up your Stellar account. Pyre pays for it");
-    const res = await fetch("/api/account", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...pk, stamp }) });
-    const j = await res.json();
-    if (!res.ok) throw new Error(j.error || "account setup failed");
-    const m: Me = { ...pk, address: j.address, network: cfg!.network, ceremony: cfg!.ceremony };
-    setMe(m);
-    return m;
   }
 
   async function run() {
@@ -68,7 +61,7 @@ function Flow() {
       if (me && r!.steps.slice(-10).some((x) => x.contributor === me.address)) {
         throw new Error("This passkey contributed to this ceremony recently. Let others go first, or contribute from another device.");
       }
-      const acct = await ensureAccount();
+      const acct = await ensureAccount(cfg!, me, setMe, setNote);
       setNote("");
       const out = await contribute(cfg, chain, r!.id, acct, { typed, name: "pyre web" }, (stage: string) => {
         current = stage; seen.push(stage);
@@ -172,8 +165,7 @@ function MyPasskey() {
 }
 
 export default function Contribute() {
-  const { cfg, rows } = usePyre();
-  const r = liveCeremony(cfg, rows);
+  const r = useTarget();
   return (
     <Shell path="/contribute" crumbs={[{ label: "Contribute" }]}>
       <PageTitle title={r ? `Contribute to ceremony ${r.id}` : "Contribute"}
