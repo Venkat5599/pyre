@@ -5,6 +5,7 @@
 import { xdr } from "@stellar/stellar-sdk";
 import { upload } from "@vercel/blob/client";
 import { keyId } from "./cid.js";
+import { ceremonyFiles, cidOf, keyUrl } from "./files.js";
 import { assertContributeEntry, signaturePayload } from "./entry.js";
 import { checkAssertion, signPayload } from "./passkey.js";
 
@@ -21,11 +22,11 @@ const bytes = async (url) => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
-export const keyUrl = (cfg, cid) => `${cfg.blobBase}/zkeys/${cid}.zkey`;
+export { keyUrl };
 
-/** The file and on-chain hash of the ceremony's current head. */
-export async function headFile(cfg, chain, c, id) {
-  const cid = c.count === 0 ? cfg.k0Cid : (await chain.step(id, c.count)).file_cid;
+/** The ceremony's current key: stored under the content address of its head hash. */
+export function headFile(cfg, c) {
+  const cid = cidOf(c.head);
   return { cid, url: keyUrl(cfg, cid) };
 }
 
@@ -44,12 +45,11 @@ function runWorker(msg, onStage) {
 }
 
 /**
- * Upload straight to storage under the key's content address, with a token the
+ * Upload straight to storage under the file's content address, with a token the
  * relay issues for exactly that path and size. Then read it back: the stored
- * bytes must hash to the key made here (the relay checks this again).
+ * bytes must hash to the file made here (the relay checks this again).
  */
-async function storeKey(cfg, bytes, id) {
-  const path = `zkeys/${id.cid}.zkey`;
+export async function storeFile(cfg, path, bytes, id) {
   try {
     await upload(path, new Blob([bytes], { type: "application/octet-stream" }), {
       access: "public", handleUploadUrl: "/api/blob", contentType: "application/octet-stream",
@@ -57,12 +57,14 @@ async function storeKey(cfg, bytes, id) {
       multipart: bytes.length > 8 * 1024 * 1024,
     });
   } catch (e) {
-    // allowOverwrite is off: a file already at this address is fine only if it is this key.
+    // allowOverwrite is off: a file already at this address is fine only if it is this file.
     if (!/already exists/i.test(e?.message ?? "")) throw new Error(`upload failed: ${e?.message ?? e}`);
   }
-  const back = await keyId(await bytesNoCache(keyUrl(cfg, id.cid)));
+  const back = await keyId(await bytesNoCache(`${cfg.blobBase}/${path}`));
   if (back.sha256 !== id.sha256) throw new Error("the stored file differs from the one made here");
 }
+
+const storeKey = (cfg, bytes, id) => storeFile(cfg, `zkeys/${id.cid}.zkey`, bytes, id);
 
 const bytesNoCache = async (url) => {
   const r = await fetch(url, { cache: "no-store" });
@@ -79,8 +81,10 @@ export async function contribute(cfg, chain, id, me, { typed, name }, onStage) {
   onStage("download");
   const c = await chain.ceremony(id);
   if (c.beacon_ledger !== 0) throw new Error("this ceremony is closed");
-  const head = await headFile(cfg, chain, c, id);
-  const [prev, r1cs, ptau] = await Promise.all([bytes(head.url), bytes("/ceremony/circuit.r1cs"), bytes("/ceremony/stage1.ptau")]);
+  const head = headFile(cfg, c);
+  const files = ceremonyFiles(cfg, c);
+  if (!files.ptau) throw new Error("this ceremony's stage-one file is not one Pyre knows");
+  const [prev, r1cs, ptau] = await Promise.all([bytes(head.url), bytes(files.r1cs), bytes(files.ptau)]);
   const prevId = await keyId(prev);
   if (prevId.sha256 !== c.head) throw new Error("the downloaded key does not match the head recorded on Stellar");
   if ((await keyId(r1cs)).sha256 !== c.circuit_hash) throw new Error("the circuit file does not match the circuit recorded on Stellar");

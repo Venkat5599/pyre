@@ -3,6 +3,7 @@
 // working and not just a verdict.
 import { cidFromSha256, fromHex, sha256, toHex } from "../cid.js";
 import { encodeSnarkjs } from "../vk.js";
+import { ceremonyFiles, cidOf } from "../files.js";
 import type { Config, Seal } from "@/lib/pyre";
 
 type Chain = {
@@ -15,7 +16,9 @@ type Chain = {
 
 export type CheckState = "run" | "ok" | "fail" | "skip";
 export interface Check { id: string; label: string; state: CheckState; detail?: string; values?: [string, string][] }
-export interface Audit { checks: Check[]; log: string[]; verdict: "pass" | "fail" | null; ms: number }
+/** The recomputed final key, when the beacon was applied: what finalize records. */
+export interface FinalKey { bytes: Uint8Array; hash: string; cid: string; vkHex: string; beaconHash: string }
+export interface Audit { checks: Check[]; log: string[]; verdict: "pass" | "fail" | null; ms: number; final?: FinalKey }
 
 const HORIZON: Record<string, string> = { testnet: "https://horizon-testnet.stellar.org", mainnet: "https://horizon.stellar.org" };
 const BEACON_ITER_EXP = 10; // docs/PROTOCOL.md §6
@@ -48,7 +51,9 @@ export async function audit(cfg: Config, chain: Chain, id: number, emit: (a: Aud
     ]);
 
     c = begin("inputs", "Circuit and stage-one files match the hashes recorded at open");
-    const [r1cs, ptau] = await Promise.all([bytes("/ceremony/circuit.r1cs"), bytes("/ceremony/stage1.ptau")]);
+    const files = ceremonyFiles(cfg, cer);
+    if (!files.ptau) fail(c, "ptau_hash is not a public stage-one file Pyre knows");
+    const [r1cs, ptau] = await Promise.all([bytes(files.r1cs), bytes(files.ptau!)]);
     const [hr, hp] = await Promise.all([hex(r1cs), hex(ptau)]);
     if (hr !== cer.circuit_hash) fail(c, "the circuit file differs from circuit_hash", [["file", s(hr)], ["chain", s(cer.circuit_hash)]]);
     if (hp !== cer.ptau_hash) fail(c, "the stage-one file differs from ptau_hash", [["file", s(hp)], ["chain", s(cer.ptau_hash)]]);
@@ -58,10 +63,11 @@ export async function audit(cfg: Config, chain: Chain, id: number, emit: (a: Aud
     //    and each step builds on the one before. hash_at and step follow forks.
     c = begin("k0", "First key matches hash_at(0)");
     const h0 = await chain.hashAt(id, 0);
-    const k0 = await bytes(`${cfg.blobBase}/zkeys/${cfg.k0Cid}.zkey`);
+    const k0Cid = cidOf(h0);
+    const k0 = await bytes(`${cfg.blobBase}/zkeys/${k0Cid}.zkey`);
     const hk0 = await hex(k0);
     if (hk0 !== h0) fail(c, "the published first key is not this ceremony's first key", [["file", s(hk0)], ["hash_at(0)", s(h0)]]);
-    pass(c, `${k0.length.toLocaleString()} bytes, content address ${s(cfg.k0Cid, 12)}`, [["sha256", s(hk0)]]);
+    pass(c, `${k0.length.toLocaleString()} bytes, content address ${s(k0Cid, 12)}`, [["sha256", s(hk0)]]);
 
     let prev = h0, head = k0;
     for (let i = 1; i <= cer.count; i++) {
@@ -120,6 +126,8 @@ export async function audit(cfg: Config, chain: Chain, id: number, emit: (a: Aud
       if (!result.ok) fail(c, "the final key does not verify");
       const hfin = await hex(result.final);
       if (!fin) {
+        const enc = encodeSnarkjs(result.vk);
+        a.final = { bytes: result.final, hash: hfin, cid: cidOf(hfin), vkHex: enc.hex, beaconHash: beacon.hash };
         pass(c, "not finalized on chain yet; this is the key finalize should record", [["sha256(final)", s(hfin)]]);
       } else {
         if (hfin !== fin.final_hash) fail(c, "recomputed final key differs from the one recorded", [["this browser", s(hfin)], ["recorded", s(fin.final_hash)]]);
