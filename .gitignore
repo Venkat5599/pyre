@@ -14,3 +14,6 @@ snarkjs.min.js
 test_snapshots/
 Cargo.lock
 deck/
+
+# Local run logs from the seal script
+rehearsal/*.log
