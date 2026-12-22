@@ -1,6 +1,7 @@
 // What a person can do next on a ceremony's page, signed with their passkey:
 // contribute (open), close it with a beacon (opener), finalize it (opener,
 // after the beacon ledger), and attest a finished key (anyone, once).
+import { Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainLink, Panel } from "@/components/pyre";
@@ -22,7 +23,24 @@ export function CeremonyActions({ r }: { r: Row }) {
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [done, setDone] = useState<Result>(null);
+  const [copied, setCopied] = useState(false);
   if (!cfg || !chain) return null;
+
+  /** Clipboard API first; falls back to a selected textarea where the API is blocked (unfocused tab, older browsers). */
+  async function copyInvite() {
+    const link = `${location.origin}/#/contribute?c=${r.id}`;
+    let ok = false;
+    try { await navigator.clipboard.writeText(link); ok = true; } catch {
+      const t = document.createElement("textarea");
+      t.value = link; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      ok = document.execCommand("copy");
+      t.remove();
+    }
+    if (!ok) { setErr(`Copy this link: ${link}`); return; }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }
 
   const isOpener = !!me && me.address === r.c.opener;
   const open = !r.c.beacon_ledger;
@@ -79,6 +97,7 @@ export function CeremonyActions({ r }: { r: Row }) {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button className="h-9 rounded-full px-4" nativeButton={false} render={<a href={href(`/contribute?c=${r.id}`)} />}>Contribute</Button>
+          <Button variant="outline" className="h-9 rounded-full px-4" onClick={copyInvite}><Copy className="size-3.5" aria-hidden />{copied ? "Copied" : "Copy invite link"}</Button>
           {isOpener && <Button variant="outline" className="h-9 rounded-full px-4" onClick={close} disabled={busy || left > 0 || !supported()}>Close with a beacon</Button>}
         </div>
         {isOpener && <p className="text-xs text-muted-foreground">You opened this ceremony with this passkey. Closing fixes a ledger {fmt(r.c.delay)}+ ledgers ahead as the beacon, so nobody knows it when the last contribution lands.</p>}
