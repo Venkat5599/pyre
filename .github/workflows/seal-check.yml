@@ -1,0 +1,61 @@
+name: seal-check
+# Runs the check-seal action against the live testnet registry: a sealed key
+# passes (by hash and from the key file), and a key with too few attestations
+# or no ceremony fails.
+on:
+  push:
+    paths: ["check-seal/**", "rehearsal/vk-encode.mjs", ".github/workflows/seal-check.yml"]
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  check-seal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sealed key, by hash (ceremony 4, 2 attestations)
+        id: byhash
+        uses: ./check-seal
+        with:
+          vk: 74d5f68e0167f2b236685d5524883340c965bf409456dc3d910df53bd1b7f85e
+          min-attestations: 2
+
+      - name: Fetch ceremony 4's final key
+        run: curl -fsS -o final.zkey https://qd7bbkjpqncfryu4.public.blob.vercel-storage.com/zkeys/bafkreihcr54a6slwvjmjawpq7omy736ak5jh636a2yfusuk6fycmv7pmee.zkey
+
+      - name: Sealed key, from the .zkey file
+        id: byfile
+        uses: ./check-seal
+        with:
+          vk-file: final.zkey
+          min-attestations: 2
+
+      - name: Too few attestations must fail
+        id: short
+        continue-on-error: true
+        uses: ./check-seal
+        with:
+          vk: 74d5f68e0167f2b236685d5524883340c965bf409456dc3d910df53bd1b7f85e
+          min-attestations: 3
+
+      - name: A key with no ceremony must fail
+        id: none
+        continue-on-error: true
+        uses: ./check-seal
+        with:
+          vk: abababababababababababababababababababababababababababababababab
+
+      - name: Outcomes are as expected
+        env:
+          A: ${{ steps.byhash.outputs.sealed }}/${{ steps.byhash.outputs.ceremony }}
+          B: ${{ steps.byfile.outputs.sealed }}/${{ steps.byfile.outputs.ceremony }}
+          C: ${{ steps.short.outcome }}
+          D: ${{ steps.none.outcome }}
+        run: |
+          echo "by hash $A, by file $B, short $C, none $D"
+          test "$A" = "true/4" && test "$B" = "true/4" && test "$C" = failure && test "$D" = failure
