@@ -1,0 +1,75 @@
+name: Pyre seal check
+description: Fail the job unless a Groth16 verifying key is sealed in the Pyre registry with enough attestations.
+branding:
+  icon: shield
+  color: orange
+inputs:
+  vk:
+    description: The key's vk_hash (64 hex), as finalize recorded it. Use vk-file instead to compute it.
+    required: false
+    default: ""
+  vk-file:
+    description: A snarkjs verification_key.json or .zkey; its vk_hash is computed here.
+    required: false
+    default: ""
+  min-attestations:
+    description: Attestations the key must have.
+    required: false
+    default: "1"
+  api:
+    description: Pyre deployment to ask.
+    required: false
+    default: https://pyre-ceremony.vercel.app
+outputs:
+  sealed:
+    description: "true or false"
+    value: ${{ steps.check.outputs.sealed }}
+  ceremony:
+    description: The ceremony the key came from, if registered.
+    value: ${{ steps.check.outputs.ceremony }}
+  attestations:
+    description: Attestations on record.
+    value: ${{ steps.check.outputs.attestations }}
+runs:
+  using: composite
+  steps:
+    - name: Hash the key file
+      id: hash
+      if: inputs.vk-file != ''
+      shell: bash
+      env:
+        FILE: ${{ inputs.vk-file }}
+      run: |
+        cd "$GITHUB_ACTION_PATH" && npm install --silent --no-save --no-audit --no-fund snarkjs@0.7 >/dev/null
+        echo "vk=$(node "$GITHUB_ACTION_PATH/vk-hash.mjs" "$GITHUB_WORKSPACE/$FILE")" >> "$GITHUB_OUTPUT"
+    - name: Ask the registry
+      id: check
+      shell: bash
+      env:
+        VK: ${{ steps.hash.outputs.vk || inputs.vk }}
+        MIN: ${{ inputs.min-attestations }}
+        API: ${{ inputs.api }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$VK" =~ ^[0-9a-f]{64}$ ]]; then echo "::error::vk must be 64 lowercase hex (or give vk-file)"; exit 1; fi
+        if ! [[ "$MIN" =~ ^[0-9]+$ ]]; then echo "::error::min-attestations must be a number"; exit 1; fi
+        r=$(curl -fsS --retry 3 "$API/api/seal?vk=$VK&min=$MIN")
+        sealed=$(jq -r .sealed <<<"$r"); reg=$(jq -r .registered <<<"$r")
+        att=$(jq -r '.attestations // 0' <<<"$r"); cer=$(jq -r '.ceremony_id // ""' <<<"$r")
+        { echo "sealed=$sealed"; echo "ceremony=$cer"; echo "attestations=$att"; } >> "$GITHUB_OUTPUT"
+        {
+          echo "### Pyre seal check"
+          echo "| | |"; echo "| --- | --- |"
+          echo "| Key | \`${VK:0:16}…\` |"
+          echo "| Registered | $reg |"
+          [ "$reg" = true ] && echo "| Ceremony | $cer, $(jq -r .contributors <<<"$r") contributors, beacon ledger $(jq -r .beacon_ledger <<<"$r") |"
+          echo "| Attestations | $att (need $MIN) |"
+          echo "| Sealed | **$sealed** |"
+          echo "Read from registry \`$(jq -r .registry <<<"$r")\` on $(jq -r .network <<<"$r") at ledger $(jq -r .read_at_ledger <<<"$r")."
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$sealed" != true ]; then
+          if [ "$reg" = true ]; then echo "::error::key is registered but has $att attestations; $MIN required"
+          else echo "::error::key $VK is not in the Pyre registry: it did not come out of a finished ceremony"; fi
+          exit 1
+        fi
+        echo "sealed: ceremony $cer, $att attestations"
