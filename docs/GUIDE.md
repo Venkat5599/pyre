@@ -113,6 +113,15 @@ VK=74d5f68e0167f2b236685d5524883340c965bf409456dc3d910df53bd1b7f85e
 curl -s "https://pyre-ceremony.vercel.app/api/seal?vk=$VK&min=2" | jq -e .sealed
 ```
 
+Or use the GitHub Action, which does the same and fails the job when the key is not sealed:
+
+```yaml
+- uses: Venkat5599/pyre/check-seal@main
+  with:
+    vk-file: circuits/final.zkey   # or vk: <64 hex>
+    min-attestations: 2
+```
+
 `/api/seal` reads `registry.lookup` on every request and returns `registered`, `sealed`, the contributor and attestation counts, the beacon and the final key's URL. `/api/badge?vk=…&min=…` returns the same answer as an SVG badge for your README. Both are status displays; the guarantee is the `is_sealed` check in your contract.
 
 ## What Pyre does not do for you
